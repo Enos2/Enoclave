@@ -1,16 +1,20 @@
-v# File: .gitignore
-# Purpose: Keep secrets, dependencies and build output out of Git.
+# =============================================================================
+# Project : Enoclave - private, end-to-end encrypted web chat
+# File    : .gitignore
+# Purpose : Keeps secrets, dependencies, uploaded user files and build output
+#           out of Git. Real environment files (.env, .env.production) are
+#           ignored; only the .example templates are tracked. The negation
+#           lines MUST stay below ".env.*" or they would have no effect.
+# =============================================================================
 node_modules/
 .env
 .env.*
 !.env.example
+!.env.production.example
 dist/
 *.log
 .DS_Store
-# File: .gitignore
-# End of file
-# Encrypted uploads (runtime data)
 server/storage/
 
-# Production secrets (the example file stays tracked)
-!.env.production.example
+# File: .gitignore
+# End of file

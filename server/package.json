@@ -4,10 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node tests/run-all.mjs",
+    "test": "node tests/with-server.mjs",
     "start": "node src/server.js",
     "dev": "node --watch-path=./src --watch-preserve-output src/server.js",
-    "admin": "node scripts/make-admin.mjs"
+    "admin": "node scripts/make-admin.mjs",
+    "test-live": "node tests/run-all.mjs"
   },
   "keywords": [],
   "type": "module",
