@@ -6,28 +6,37 @@
 //           logging), waits until GET /api/ready answers, runs the test files,
 //           then stops the server. With no arguments it runs every suite
 //           (tests/run-all.mjs); with arguments it runs just those files:
-//             npm test                      all suites
-//             npm test -- day9.mjs          one suite
-//             npm test -- day8.mjs day9.mjs several suites
-//           If the server cannot start (a syntax error, a missing file, a bad
-//           .env value, an unreachable database) the runner prints the server's
-//           own output so the real cause is visible instead of a confusing
-//           "ECONNREFUSED" from the tests. If any suite fails, the server's
-//           warnings and errors from the run are printed too. If something is
-//           ALREADY answering on port 5000 the runner refuses to start (it
-//           could not control that server's test mode) and explains how to
-//           stop it. Only file names inside the tests folder are accepted.
+//             npm test                          all suites
+//             npm test -- day9.mjs              one suite
+//             npm test -- day9.mjs day10.mjs    several suites
+//           BEFORE starting the server it checks that the database host in
+//           DATABASE_URL can be found (only the host name is ever printed, never
+//           the password), because "cannot find the database" is the most
+//           common reason for a failed start and takes 30 seconds to discover
+//           otherwise. If the server still cannot start, the runner prints the
+//           server's own output PLUS a plain-language explanation of the likely
+//           cause (no internet/DNS, database not running, wrong password,
+//           missing .env setting, port in use, a missing or outdated source
+//           file). If any suite fails, the server's warnings and errors from the
+//           run are printed too. If something is ALREADY answering on port 5000
+//           the runner refuses to start (it could not control that server's test
+//           mode) and explains how to stop it. Only file names inside the tests
+//           folder are accepted.
 // =============================================================================
 import { spawn } from 'node:child_process';
+import dns from 'node:dns/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TESTS = path.join(ROOT, 'tests');
 const BASE = 'http://localhost:5000';
 const STARTUP_TIMEOUT_MS = 90_000;
 const TAIL_LINES = 80;
+
+dotenv.config({ path: path.join(ROOT, '.env'), quiet: true });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -39,12 +48,44 @@ async function answers(pathname) {
   }
 }
 
+// Returns { host } when the database host name cannot be resolved, otherwise null.
+async function databaseHostProblem() {
+  const raw = process.env.DATABASE_URL;
+  if (!raw) return null; // the server reports a missing setting itself
+  let host;
+  try {
+    host = new URL(raw).hostname;
+  } catch {
+    return null;
+  }
+  if (!host || host === 'localhost' || /^[\d.:[\]]+$/.test(host)) return null;
+  try {
+    await dns.lookup(host);
+    return null;
+  } catch {
+    return { host };
+  }
+}
+
+function explain(text) {
+  const rules = [
+    [/ENOTFOUND|EAI_AGAIN/, 'The database address could not be found: an internet/DNS problem on this computer. See docs/LOCAL-DB.md.'],
+    [/ECONNREFUSED.*:5432/, 'Nothing is listening on the database port. If you use a local database, start it (docker start enoclave-db).'],
+    [/ETIMEDOUT|timeout expired|connection timeout/i, 'Connecting to the database timed out: a network, VPN or firewall problem, or Neon is waking up (try again).'],
+    [/password authentication failed/i, 'The database rejected the user name or password in DATABASE_URL.'],
+    [/\[env\]/, 'A required setting in server/.env is missing or invalid (see the [env] line above).'],
+    [/EADDRINUSE/, 'Port 5000 is already used by another program.'],
+    [/Cannot find module|ERR_MODULE_NOT_FOUND|does not provide an export named|SyntaxError/, 'A source file is missing, empty or out of date. The lines above name it.'],
+  ];
+  return rules.filter(([re]) => re.test(text)).map(([, message]) => message);
+}
+
 const requested = process.argv.slice(2);
 const suites = requested.length ? requested : ['run-all.mjs'];
 for (const s of suites) {
   if (!/^[a-z0-9_-]+\.mjs$/i.test(s) || s === 'with-server.mjs' || !existsSync(path.join(TESTS, s))) {
     console.error(`Unknown test file: ${s}`);
-    console.error('Examples:  npm test    |    npm test -- day9.mjs');
+    console.error('Examples:  npm test    |    npm test -- day9.mjs    |    npm test -- day9.mjs day10.mjs');
     process.exit(1);
   }
 }
@@ -55,6 +96,18 @@ if (await answers('/api/health')) {
   console.error('  Get-NetTCPConnection -LocalPort 5000 -State Listen | Select-Object OwningProcess');
   console.error('  Stop-Process -Id <that number>');
   console.error('Then run this again.\n');
+  process.exit(1);
+}
+
+const dbProblem = await databaseHostProblem();
+if (dbProblem) {
+  console.error(`\nThe database host cannot be found: ${dbProblem.host}`);
+  console.error('This is a network/DNS problem on this computer, not a code problem. Check, in order:');
+  console.error('  1. Internet: open a website, or run  Resolve-DnsName google.com');
+  console.error('  2. If other sites work: the Neon project may be deleted or paused, or its address changed.');
+  console.error('     Open the Neon dashboard > Connect and compare the host with the one above.');
+  console.error('  3. Try a public DNS (1.1.1.1 or 8.8.8.8) or turn off any VPN.');
+  console.error('  4. Develop against a local database instead: see docs/LOCAL-DB.md\n');
   process.exit(1);
 }
 
@@ -103,7 +156,10 @@ while (!exited && Date.now() - started < STARTUP_TIMEOUT_MS) {
 
 if (!ready) {
   console.error(exited ? '\nThe server crashed while starting. Its output:\n' : '\nThe server did not become ready within 90 seconds. Its output:\n');
-  console.error(tail.join('\n') || '(no output)');
+  const output = tail.join('\n');
+  console.error(output || '(no output)');
+  const hints = explain(output);
+  if (hints.length) console.error(`\nLikely cause:\n  - ${hints.join('\n  - ')}`);
   await stop();
   process.exit(1);
 }
