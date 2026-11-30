@@ -7,7 +7,7 @@
 //           account deletion. Every user row read here carries is_admin and a
 //           computed "suspended" flag (suspended_until in the future, or
 //           'infinity' for permanent) so authentication can reject suspended
-//           accounts without extra queries. Two behaviours worth knowing:
+//           accounts without extra queries. Behaviours worth knowing:
 //           (1) Rotating a public key flags every group the user belongs to as
 //               needs_rekey, because the old wrapped group keys were encrypted
 //               to the old key and the new device cannot open them.
@@ -15,7 +15,10 @@
 //               (promoting an admin or deleting the group if needed), then
 //               deletes the user; the database cascades the rest (reports and
 //               moderation records keep a name snapshot with the ids removed).
-//           Search hides users who have blocked the searcher. This file is final.
+//           (3) Search hides users who have blocked the searcher AND users who
+//               turned "discoverable" off in their privacy settings - those are
+//               found only by typing their EXACT username, never by a partial
+//               prefix, so usernames cannot be harvested by scanning prefixes.
 // =============================================================================
 import { query, withTransaction } from '../config/db.js';
 import { leaveAllGroups } from './Group.js';
@@ -54,17 +57,20 @@ export async function userExists(id) {
   return rowCount > 0;
 }
 
-// The prefix is already restricted to [a-z0-9_]; "_" is escaped because it is a LIKE wildcard.
+// The prefix is already restricted to [a-z0-9_] by the route; "_" is escaped because it is a LIKE wildcard.
+// A hidden (non-discoverable) user matches only when the typed text IS their whole username.
 export async function searchUsers(prefix, searcherId) {
   const pattern = `${prefix.replace(/_/g, '\\_')}%`;
   const { rows } = await query(
     `SELECT u.id, u.username FROM users u
+     LEFT JOIN privacy_settings ps ON ps.user_id = u.id
      WHERE u.username LIKE $1 ESCAPE '\\'
        AND u.id <> $2
+       AND (COALESCE(ps.discoverable, true) OR u.username = $3)
        AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = u.id AND b.blocked_id = $2)
      ORDER BY u.username
      LIMIT 10`,
-    [pattern, searcherId]
+    [pattern, searcherId, prefix]
   );
   return rows;
 }
