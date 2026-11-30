@@ -10,13 +10,20 @@
 //           is protected: only admins can rename, add, remove, promote or
 //           rekey; a group always keeps at least one admin (the longest-standing
 //           member is promoted automatically if the last admin leaves); an
-//           emptied group is deleted. Adding someone who blocked you (or whom
-//           you blocked) fails with a generic "cannot_add" so block status is
-//           never revealed. Removal, leaving, or a member rotating keys sets
-//           needs_rekey: no messages can be sent until an admin supplies new
-//           wrapped keys for exactly the current members. The server cannot read
-//           group keys; it only stores the wrapped envelopes and checks that
-//           they cover the right people.
+//           emptied group is deleted. EVERY way of adding people (creating a
+//           group with members, adding a member, approving a join request)
+//           passes through checkAddable, which refuses with the single generic
+//           answer 'cannot_add' when a person is missing, blocked either way,
+//           already in too many groups, or has restricted who may add them to
+//           groups (models/GroupPrivacy.js: 'contacts' = only people they know,
+//           'nobody' = nobody, except that someone who asked to join through an
+//           invite link has consented and can be approved). The generic answer
+//           means a refusal never reveals WHICH of those reasons applied.
+//           Removal, leaving, or a member rotating keys sets needs_rekey: no
+//           messages can be sent until an admin supplies new wrapped keys for
+//           exactly the current members. The server cannot read group keys; it
+//           only stores the wrapped envelopes and checks that they cover the
+//           right people.
 // =============================================================================
 import { query, withTransaction } from '../config/db.js';
 
@@ -72,8 +79,11 @@ async function insertEnvelopes(c, groupId, epoch, wrapperId, envelopes) {
   );
 }
 
-// Returns 'cannot_add' (deliberately generic) if any user is missing, blocked either way, or in too many groups.
-async function checkAddable(c, actorId, userIds) {
+// Returns 'cannot_add' (deliberately generic) if any user is missing, blocked either way, in too many
+// groups, or has restricted who may add them. groupId is the group they are being added to (null when
+// the group does not exist yet): a person with a pending join request for THAT group asked to join, so
+// their own add-restriction does not apply.
+async function checkAddable(c, actorId, userIds, groupId = null) {
   if (userIds.length === 0) return null;
   const found = await c.query('SELECT id FROM users WHERE id = ANY($1::uuid[])', [userIds]);
   if (found.rowCount !== userIds.length) return 'cannot_add';
@@ -91,6 +101,21 @@ async function checkAddable(c, actorId, userIds) {
     [userIds, MAX_GROUPS_PER_USER]
   );
   if (full.rowCount) return 'cannot_add';
+  const refused = await c.query(
+    `SELECT 1
+     FROM unnest($2::uuid[]) AS t(uid)
+     JOIN group_privacy gp ON gp.user_id = t.uid
+     WHERE (gp.who_can_add = 'nobody'
+            OR (gp.who_can_add = 'contacts'
+                AND NOT (EXISTS (SELECT 1 FROM contacts k WHERE k.owner_id = t.uid AND k.contact_id = $1::uuid)
+                         OR EXISTS (SELECT 1 FROM messages m WHERE m.from_id = t.uid AND m.to_id = $1::uuid)
+                         OR EXISTS (SELECT 1 FROM message_requests q
+                                    WHERE q.recipient_id = t.uid AND q.sender_id = $1::uuid AND q.state = 'accepted'))))
+       AND NOT EXISTS (SELECT 1 FROM group_join_requests r WHERE r.group_id = $3::uuid AND r.user_id = t.uid)
+     LIMIT 1`,
+    [actorId, userIds, groupId]
+  );
+  if (refused.rowCount) return 'cannot_add';
   return null;
 }
 
@@ -223,7 +248,7 @@ export async function addMember({ groupId, actorId, userId, envelope }) {
     if (count.rows[0].n >= MAX_MEMBERS) return 'full';
     const already = await c.query('SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2', [groupId, userId]);
     if (already.rowCount) return 'exists';
-    const bad = await checkAddable(c, actorId, [userId]);
+    const bad = await checkAddable(c, actorId, [userId], groupId);
     if (bad) return bad;
 
     await c.query('INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)', [groupId, userId]);

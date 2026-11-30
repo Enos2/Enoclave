@@ -15,12 +15,16 @@
 //           GET /security: a security checkup - a 0-100 score from objective
 //           checks (signed-in devices, recent failed logins, recent key
 //           changes, passphrase age, groups waiting for a new key, whether
-//           two-factor authentication is on) plus informational notes about what
-//           the privacy settings currently reveal. Passphrase checks are
-//           protected against guessing even from a stolen session: after 5
-//           failures in 15 minutes the user is answered 429 (Retry-After)
-//           whatever they send. Every body uses a strict zod schema. Session
-//           required.
+//           two-factor authentication is on, and whether any contact you
+//           VERIFIED has changed their encryption key since - which means you
+//           should compare safety numbers again before trusting them) plus
+//           informational notes about what your settings currently reveal
+//           (online status, typing, read receipts, whether strangers may
+//           message you, whether you appear in username search). Passphrase
+//           checks are protected against guessing even from a stolen session:
+//           after 5 failures in 15 minutes the user is answered 429
+//           (Retry-After) whatever they send. Every body uses a strict zod
+//           schema. Session required.
 // =============================================================================
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
@@ -36,6 +40,7 @@ import { getPasswordHash } from '../models/User.js';
 import { revokeOthers } from '../models/Session.js';
 import { logEvent } from '../models/AuthEvent.js';
 import { getSettings } from '../models/Settings.js';
+import { getPrivacy } from '../models/Privacy.js';
 import { setPassword, countRecentEvents, exportData, checkupFacts } from '../models/Account.js';
 
 const router = Router();
@@ -114,7 +119,7 @@ router.post('/export', strictLimiter, exportLimiter, validate(exportSchema), asy
 
 router.get('/security', socialLimiter, async (req, res, next) => {
   try {
-    const [f, s] = await Promise.all([checkupFacts(req.user.id), getSettings(req.user.id)]);
+    const [f, s, p] = await Promise.all([checkupFacts(req.user.id), getSettings(req.user.id), getPrivacy(req.user.id)]);
     const checks = [];
     const add = (id, status, penalty, title, detail) => checks.push({ id, status, penalty, title, detail });
 
@@ -154,9 +159,19 @@ router.get('/security', socialLimiter, async (req, res, next) => {
       add('group_rekey', 'ok', 0, 'Group keys', 'All your groups have current keys.');
     }
 
+    if (f.verified_key_changed > 0) {
+      add('verified_keys', 'warn', 15, 'A verified contact changed their key', `${f.verified_key_changed} person(s) you verified now have a different encryption key. Compare safety numbers with them again before trusting new messages.`);
+    } else if (f.verified_total > 0) {
+      add('verified_keys', 'ok', 0, 'Verified contacts', `${f.verified_total} verified contact(s) still have the key you verified.`);
+    } else {
+      add('verified_keys', 'info', 0, 'No verified contacts yet', 'Compare safety numbers in person with people you trust and mark them verified.');
+    }
+
     if (s.show_presence) add('presence', 'info', 0, 'Online status is visible', 'Mutual contacts can see when you are online.');
     if (s.show_typing) add('typing', 'info', 0, 'Typing indicator is on', 'People you chat with can see when you are typing.');
     if (s.read_receipts) add('receipts', 'info', 0, 'Read receipts are on', 'People you chat with can see when you have read their messages.');
+    if (p.who_can_message === 'everyone') add('strangers', 'info', 0, 'Anyone can message you', 'Switch to message requests to review messages from strangers first.');
+    if (p.discoverable) add('discoverable', 'info', 0, 'You appear in username search', 'People can find you by typing the start of your username.');
 
     const score = Math.max(0, 100 - checks.reduce((sum, c) => sum + c.penalty, 0));
     res.json({

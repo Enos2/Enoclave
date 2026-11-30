@@ -9,23 +9,28 @@
 //             npm test                          all suites
 //             npm test -- day9.mjs              one suite
 //             npm test -- day9.mjs day10.mjs    several suites
-//           BEFORE starting the server it checks that the database host in
-//           DATABASE_URL can be found (only the host name is ever printed, never
-//           the password), because "cannot find the database" is the most
-//           common reason for a failed start and takes 30 seconds to discover
-//           otherwise. If the server still cannot start, the runner prints the
-//           server's own output PLUS a plain-language explanation of the likely
-//           cause (no internet/DNS, database not running, wrong password,
-//           missing .env setting, port in use, a missing or outdated source
-//           file). If any suite fails, the server's warnings and errors from the
-//           run are printed too. If something is ALREADY answering on port 5000
-//           the runner refuses to start (it could not control that server's test
+//           BEFORE starting the server it checks the database, because "cannot
+//           reach the database" is the most common reason for a failed start and
+//           takes 30 seconds to discover otherwise: (1) a remote database host
+//           name must be resolvable (only the host name is ever printed, never
+//           the password); (2) a LOCAL database (localhost / 127.0.0.1) gets up
+//           to 30 seconds to start accepting connections - so running "docker
+//           start enoclave-db" and then the tests straight away works - and if
+//           nothing ever listens on its port the runner stops with a checklist.
+//           If the server still cannot start, the runner prints the server's own
+//           output PLUS a plain-language explanation of the likely cause (no
+//           internet/DNS, database not running, wrong password, missing .env
+//           setting, port in use, a missing or outdated source file). If any
+//           suite fails, the server's warnings and errors from the run are
+//           printed too. If something is ALREADY answering on port 5000 the
+//           runner refuses to start (it could not control that server's test
 //           mode) and explains how to stop it. Only file names inside the tests
 //           folder are accepted.
 // =============================================================================
 import { spawn } from 'node:child_process';
 import dns from 'node:dns/promises';
 import { existsSync } from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
@@ -34,6 +39,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TESTS = path.join(ROOT, 'tests');
 const BASE = 'http://localhost:5000';
 const STARTUP_TIMEOUT_MS = 90_000;
+const LOCAL_DB_WAIT_SECONDS = 30;
 const TAIL_LINES = 80;
 
 dotenv.config({ path: path.join(ROOT, '.env'), quiet: true });
@@ -48,23 +54,57 @@ async function answers(pathname) {
   }
 }
 
-// Returns { host } when the database host name cannot be resolved, otherwise null.
-async function databaseHostProblem() {
+// { host, port } from DATABASE_URL, or null if it is missing or malformed (the server reports that itself).
+function databaseTarget() {
   const raw = process.env.DATABASE_URL;
-  if (!raw) return null; // the server reports a missing setting itself
-  let host;
+  if (!raw) return null;
   try {
-    host = new URL(raw).hostname;
+    const u = new URL(raw);
+    return { host: u.hostname.replace(/^\[|\]$/g, ''), port: Number(u.port) || 5432 };
   } catch {
     return null;
   }
-  if (!host || host === 'localhost' || /^[\d.:[\]]+$/.test(host)) return null;
+}
+
+const isLocalHost = (host) => host === 'localhost' || host === '127.0.0.1' || host === '::1';
+
+function portOpen(host, port) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host, port });
+    const done = (ok) => {
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(1500);
+    socket.once('connect', () => done(true));
+    socket.once('error', () => done(false));
+    socket.once('timeout', () => done(false));
+  });
+}
+
+// Returns { host } when a REMOTE database host name cannot be resolved, otherwise null.
+async function databaseHostProblem() {
+  const t = databaseTarget();
+  if (!t || isLocalHost(t.host) || /^[\d.:]+$/.test(t.host)) return null;
   try {
-    await dns.lookup(host);
+    await dns.lookup(t.host);
     return null;
   } catch {
-    return { host };
+    return { host: t.host };
   }
+}
+
+// Gives a LOCAL database up to 30 seconds to start listening. Returns { host, port } if it never does.
+async function waitForLocalDatabase() {
+  const t = databaseTarget();
+  if (!t || !isLocalHost(t.host)) return null;
+  if (await portOpen(t.host, t.port)) return null;
+  console.log(`Waiting for the local database on ${t.host}:${t.port} (up to ${LOCAL_DB_WAIT_SECONDS} seconds)...`);
+  for (let i = 0; i < LOCAL_DB_WAIT_SECONDS; i += 1) {
+    await sleep(1000);
+    if (await portOpen(t.host, t.port)) return null;
+  }
+  return t;
 }
 
 function explain(text) {
@@ -108,6 +148,18 @@ if (dbProblem) {
   console.error('     Open the Neon dashboard > Connect and compare the host with the one above.');
   console.error('  3. Try a public DNS (1.1.1.1 or 8.8.8.8) or turn off any VPN.');
   console.error('  4. Develop against a local database instead: see docs/LOCAL-DB.md\n');
+  process.exit(1);
+}
+
+const localProblem = await waitForLocalDatabase();
+if (localProblem) {
+  console.error(`\nNothing is listening on ${localProblem.host}:${localProblem.port}, so the local database is not running.`);
+  console.error('Fix, in order:');
+  console.error('  1. Docker:  docker start enoclave-db      (Docker Desktop must be running)');
+  console.error('  2. First time on this computer: create it with the "docker run" command in docs/LOCAL-DB.md');
+  console.error('  3. No Docker: switch back to Neon with  Copy-Item .env.neon .env -Force  (needs internet),');
+  console.error('     or install PostgreSQL locally (docs/LOCAL-DB.md, option 2).');
+  console.error('Check the port with:  Test-NetConnection 127.0.0.1 -Port 5432\n');
   process.exit(1);
 }
 
