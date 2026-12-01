@@ -6,18 +6,21 @@
 //           ciphertext, iv, ttlSeconds?, burnAfterReadSeconds? }; the answer
 //           comes through the acknowledgement callback. The payload is
 //           validated with zod (.strict()). Membership, the current key epoch,
-//           the "group is waiting for a new key" state and room expiry are all
-//           enforced atomically INSIDE the database insert, so a member removed
-//           a moment ago, a stale client, or a message into an expired room is
-//           rejected even under a race. When a send is refused this handler
-//           works out why and returns a helpful, non-leaking message: not a
-//           member, group re-keying, or key out of date (with the current
-//           epoch so the client can refresh). Accepted messages are pushed as
-//           'group:message' to every current member's private room.
+//           the "group is waiting for a new key" state, room expiry and
+//           announcement-only mode (only admins may post) are all enforced
+//           atomically INSIDE the database insert, so a member removed a moment
+//           ago, a stale client, a message into an expired room or a non-admin
+//           in an announcement-only group is rejected even under a race. When a
+//           send is refused this handler works out why and returns a helpful,
+//           non-leaking message: not a member, group re-keying, only admins can
+//           post, or key out of date (with the current epoch so the client can
+//           refresh). Accepted messages are pushed as 'group:message' to every
+//           current member's private room.
 // =============================================================================
 import { z } from 'zod';
 import { getMembership, listMemberIds } from '../../models/Group.js';
 import { createGroupMessage } from '../../models/GroupMessage.js';
+import { isAnnouncementOnly } from '../../models/GroupSettings.js';
 import { isUuid, serializeGroupMessage } from '../../utils/serialize.js';
 import { emitToUsers } from '../../utils/realtime.js';
 
@@ -59,6 +62,9 @@ export default function register({ io, socket, allowed }) {
         const m = await getMembership(groupId, me);
         if (!m) return reply({ ok: false, error: 'Not a member of this group' });
         if (m.needs_rekey) return reply({ ok: false, error: 'The group is getting a new key. Try again shortly.' });
+        if (m.role !== 'admin' && (await isAnnouncementOnly(groupId))) {
+          return reply({ ok: false, error: 'Only admins can post in this group.' });
+        }
         if (m.epoch !== epoch) {
           return reply({ ok: false, error: 'Group key is out of date. Refresh the group.', epoch: m.epoch });
         }
@@ -66,10 +72,10 @@ export default function register({ io, socket, allowed }) {
       }
 
       emitToUsers(io, await listMemberIds(groupId), 'group:message', serializeGroupMessage(msg));
-      reply({ ok: true });
+      return reply({ ok: true });
     } catch (err) {
       console.error('[socket] group:send failed:', err.message);
-      reply({ ok: false, error: 'Server error' });
+      return reply({ ok: false, error: 'Server error' });
     }
   });
 }

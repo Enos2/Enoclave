@@ -6,10 +6,11 @@
 //           SQL itself, so a bug in a route or socket handler cannot bypass
 //           them: (1) a message is inserted only if the sender is currently a
 //           member, uses the group's CURRENT key epoch, the group is not
-//           waiting for a rekey, and the room has not expired - all in one
-//           atomic INSERT ... SELECT; (2) history is filtered by the member's
-//           join time, so late joiners never receive older messages; (3) only
-//           the sender or an admin can delete a message.
+//           waiting for a rekey, the room has not expired, AND - in an
+//           ANNOUNCEMENT-ONLY group (models/GroupSettings.js) - the sender is an
+//           admin; all in one atomic INSERT ... SELECT; (2) history is filtered
+//           by the member's join time, so late joiners never receive older
+//           messages; (3) only the sender or an admin can delete a message.
 //           Burn-on-read: a message can carry burn_after_read_seconds. Each
 //           member's read is recorded (markGroupRead); once EVERY member who
 //           could see the message has read it, the burn timer starts and
@@ -32,7 +33,7 @@ const COLS =
 const MAX_EDITS = 10;
 
 // Returns the stored message, or null when the sender may not post (not a member, stale epoch,
-// rekey pending, or the room has expired).
+// rekey pending, the room has expired, or an announcement-only group and the sender is not an admin).
 export async function createGroupMessage({ groupId, fromId, epoch, ciphertext, iv, ttlSeconds, burnSeconds }) {
   const { rows } = await query(
     `INSERT INTO group_messages (group_id, from_id, epoch, ciphertext, iv, expires_at, burn_after_read_seconds)
@@ -44,6 +45,7 @@ export async function createGroupMessage({ groupId, fromId, epoch, ciphertext, i
      JOIN group_members gm ON gm.group_id = g.id AND gm.user_id = $2::uuid
      WHERE g.id = $1::uuid AND g.epoch = $3::int AND g.needs_rekey = false
        AND (g.expires_at IS NULL OR g.expires_at > now())
+       AND (g.announcement_only = false OR gm.role = 'admin')
      RETURNING ${COLS}`,
     [groupId, fromId, epoch, ciphertext, iv, ttlSeconds ?? null, burnSeconds ?? null]
   );
