@@ -1,0 +1,88 @@
+# =============================================================================
+# Project : Enoclave - private, end-to-end encrypted web chat
+# File    : .github/workflows/server-tests.yml
+# Purpose : Runs every automated test suite on GitHub whenever server code is
+#           pushed (main or master) or a pull request touches it, and on demand
+#           from the Actions tab ("Run workflow"). It starts a throw-away
+#           PostgreSQL 16 container NEXT TO the job, so the tests run against a
+#           local database (fast, no Neon, no internet dependency) and never
+#           touch real data. SECURITY: no repository secrets are used. The
+#           database password exists only inside this job's private container,
+#           and a fresh random JWT secret is generated for every run. The job
+#           has read-only access to the repository, one run per branch at a time
+#           (older runs are cancelled), and a 45-minute limit. The full test log
+#           is attached to every run as the "test-log" artifact. The test runner
+#           (server/tests/with-server.mjs) starts the API itself in test mode and
+#           ends with a RECAP; the job fails if anything fails.
+# =============================================================================
+name: Server tests
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'server/**'
+      - '.github/workflows/server-tests.yml'
+  pull_request:
+    paths:
+      - 'server/**'
+      - '.github/workflows/server-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: enoclave
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d enoclave"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    defaults:
+      run:
+        working-directory: server
+    env:
+      DATABASE_URL: postgresql://postgres:ci-only-password@127.0.0.1:5432/enoclave
+      CLIENT_ORIGIN: http://localhost:5173
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Create a throw-away JWT secret for this run
+        run: echo "JWT_SECRET=$(openssl rand -hex 48)" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Run every test suite
+        run: npm test
+
+      - name: Attach the full test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log
+          path: server/tests/last-run.log
+          if-no-files-found: ignore
+
+# File: .github/workflows/server-tests.yml
+# End of file

@@ -9,27 +9,32 @@
 //             npm test                          all suites
 //             npm test -- day9.mjs              one suite
 //             npm test -- day9.mjs day10.mjs    several suites
+//           RECAP: the output of every suite is shown live AND analysed, and a
+//           short RECAP is printed at the very end: one line per suite
+//           (passed/failed counts), every failed check, and, for a suite that
+//           crashed or never reported totals, its last lines. The full output
+//           is also written to tests/last-run.log (ANSI colours removed; *.log
+//           is ignored by Git). If something goes wrong, the RECAP is all that
+//           needs to be shared.
+//           TIMEOUTS: a single suite gets 15 minutes and a full run 90 minutes;
+//           a stuck suite is killed together with everything it started
+//           (taskkill /T on Windows) and reported as timed out.
 //           BEFORE starting the server it checks the database, because "cannot
 //           reach the database" is the most common reason for a failed start and
 //           takes 30 seconds to discover otherwise: (1) a remote database host
 //           name must be resolvable (only the host name is ever printed, never
 //           the password); (2) a LOCAL database (localhost / 127.0.0.1) gets up
-//           to 30 seconds to start accepting connections - so running "docker
-//           start enoclave-db" and then the tests straight away works - and if
-//           nothing ever listens on its port the runner stops with a checklist.
-//           If the server still cannot start, the runner prints the server's own
-//           output PLUS a plain-language explanation of the likely cause (no
-//           internet/DNS, database not running, wrong password, missing .env
-//           setting, port in use, a missing or outdated source file). If any
-//           suite fails, the server's warnings and errors from the run are
-//           printed too. If something is ALREADY answering on port 5000 the
-//           runner refuses to start (it could not control that server's test
-//           mode) and explains how to stop it. Only file names inside the tests
-//           folder are accepted.
+//           to 30 seconds to start accepting connections, and if nothing ever
+//           listens on its port the runner stops with a checklist. If the server
+//           still cannot start, the runner prints the server's own output PLUS a
+//           plain-language explanation of the likely cause. If something is
+//           ALREADY answering on port 5000 the runner refuses to start (it could
+//           not control that server's test mode) and explains how to stop it.
+//           Only file names inside the tests folder are accepted.
 // =============================================================================
 import { spawn } from 'node:child_process';
 import dns from 'node:dns/promises';
-import { existsSync } from 'node:fs';
+import { createWriteStream, existsSync, readdirSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,14 +42,21 @@ import dotenv from 'dotenv';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TESTS = path.join(ROOT, 'tests');
+const LOG_FILE = path.join(TESTS, 'last-run.log');
 const BASE = 'http://localhost:5000';
 const STARTUP_TIMEOUT_MS = 90_000;
 const LOCAL_DB_WAIT_SECONDS = 30;
+const SUITE_TIMEOUT_MS = 15 * 60_000;
+const ALL_TIMEOUT_MS = 90 * 60_000;
 const TAIL_LINES = 80;
 
 dotenv.config({ path: path.join(ROOT, '.env'), quiet: true });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const green = (s) => `\x1b[32m${s}\x1b[0m`;
+const red = (s) => `\x1b[31m${s}\x1b[0m`;
+// eslint-disable-next-line no-control-regex
+const stripAnsi = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
 
 async function answers(pathname) {
   try {
@@ -110,7 +122,7 @@ async function waitForLocalDatabase() {
 function explain(text) {
   const rules = [
     [/ENOTFOUND|EAI_AGAIN/, 'The database address could not be found: an internet/DNS problem on this computer. See docs/LOCAL-DB.md.'],
-    [/ECONNREFUSED.*:5432/, 'Nothing is listening on the database port. If you use a local database, start it (docker start enoclave-db).'],
+    [/ECONNREFUSED.*:5432/, 'Nothing is listening on the database port. If you use a local database, start it.'],
     [/ETIMEDOUT|timeout expired|connection timeout/i, 'Connecting to the database timed out: a network, VPN or firewall problem, or Neon is waking up (try again).'],
     [/password authentication failed/i, 'The database rejected the user name or password in DATABASE_URL.'],
     [/\[env\]/, 'A required setting in server/.env is missing or invalid (see the [env] line above).'],
@@ -119,6 +131,73 @@ function explain(text) {
   ];
   return rules.filter(([re]) => re.test(text)).map(([, message]) => message);
 }
+
+// Stops a child AND everything it started (run-all.mjs starts the suites).
+function killTree(child) {
+  if (!child.pid) return;
+  if (process.platform === 'win32') {
+    spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  } else {
+    child.kill('SIGKILL');
+  }
+}
+
+// ---- Results analysis ------------------------------------------------------------------------
+
+const entries = new Map(); // suite name -> { passed, failed, failures[], tail[] }
+const entry = (name) => {
+  if (!entries.has(name)) entries.set(name, { passed: null, failed: null, failures: [], tail: [] });
+  return entries.get(name);
+};
+
+// "initial" is the suite name, or null when run-all.mjs announces each suite itself with a header line.
+function makeLineHandler(initial) {
+  let current = initial;
+  if (current) entry(current);
+  return (line) => {
+    const header = line.match(/^=+ (day\d+[a-z]?\.mjs) =+$/);
+    if (header) {
+      current = header[1];
+      entry(current);
+      return;
+    }
+    if (!current) return;
+    if (/^(PASS|FAIL)\s+day\d+[a-z]?\.mjs$/.test(line)) return; // run-all's own summary lines
+    const e = entry(current);
+    const totals = line.match(/^(\d+) passed, (\d+) failed$/);
+    if (totals) {
+      e.passed = Number(totals[1]);
+      e.failed = Number(totals[2]);
+      return;
+    }
+    if (/^FAIL\s/.test(line)) e.failures.push(line.trim());
+    if (line.trim()) {
+      e.tail.push(line);
+      if (e.tail.length > 6) e.tail.shift();
+    }
+  };
+}
+
+function makeFeeder(handle) {
+  let buffer = '';
+  return {
+    push(text) {
+      buffer += text;
+      let i = buffer.indexOf('\n');
+      while (i >= 0) {
+        handle(buffer.slice(0, i).replace(/\r$/, ''));
+        buffer = buffer.slice(i + 1);
+        i = buffer.indexOf('\n');
+      }
+    },
+    flush() {
+      if (buffer) handle(buffer.replace(/\r$/, ''));
+      buffer = '';
+    },
+  };
+}
+
+// ---- Arguments and pre-flight checks -------------------------------------------------------------
 
 const requested = process.argv.slice(2);
 const suites = requested.length ? requested : ['run-all.mjs'];
@@ -155,17 +234,18 @@ const localProblem = await waitForLocalDatabase();
 if (localProblem) {
   console.error(`\nNothing is listening on ${localProblem.host}:${localProblem.port}, so the local database is not running.`);
   console.error('Fix, in order:');
-  console.error('  1. Docker:  docker start enoclave-db      (Docker Desktop must be running)');
-  console.error('  2. First time on this computer: create it with the "docker run" command in docs/LOCAL-DB.md');
-  console.error('  3. No Docker: switch back to Neon with  Copy-Item .env.neon .env -Force  (needs internet),');
-  console.error('     or install PostgreSQL locally (docs/LOCAL-DB.md, option 2).');
+  console.error('  1. Start it: Get-Service postgresql*  then  Start-Service <name>  (Administrator PowerShell),');
+  console.error('     or run scripts\\setup-local-db.ps1 (docs/LOCAL-DB.md).');
+  console.error('  2. Or switch back to Neon with  Copy-Item .env.neon .env -Force  (needs internet).');
   console.error('Check the port with:  Test-NetConnection 127.0.0.1 -Port 5432\n');
   process.exit(1);
 }
 
+// ---- Start the server ---------------------------------------------------------------------------
+
 const childEnv = { ...process.env, TEST_MODE: '1', LOG_LEVEL: 'warn', NODE_ENV: 'development' };
 
-console.log('Starting the server for the tests (10-30 seconds; Neon may need to wake up)...');
+console.log('Starting the server for the tests (10-40 seconds; Neon may need to wake up)...');
 const server = spawn(process.execPath, ['src/server.js'], { cwd: ROOT, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
 
 const tail = [];
@@ -217,25 +297,103 @@ if (!ready) {
 }
 console.log(`Server ready after ${Math.round((Date.now() - started) / 1000)} seconds.\n`);
 
-const results = [];
-for (const suite of suites) {
-  const code = await new Promise((resolve) => {
-    const child = spawn(process.execPath, [path.join('tests', suite)], { cwd: ROOT, env: childEnv, stdio: 'inherit' });
-    child.on('exit', (c) => resolve(c ?? 1));
-    child.on('error', () => resolve(1));
+// ---- Run the suites -------------------------------------------------------------------------------
+
+const log = createWriteStream(LOG_FILE, { flags: 'w' });
+
+function runSuite(suite) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [path.join('tests', suite)], {
+      cwd: ROOT,
+      env: childEnv,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const handle = makeLineHandler(suite === 'run-all.mjs' ? null : suite);
+    const out = makeFeeder(handle);
+    const err = makeFeeder(handle);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killTree(child);
+    }, suite === 'run-all.mjs' ? ALL_TIMEOUT_MS : SUITE_TIMEOUT_MS);
+
+    child.stdout.on('data', (chunk) => {
+      process.stdout.write(chunk);
+      const text = stripAnsi(chunk.toString());
+      log.write(text);
+      out.push(text);
+    });
+    child.stderr.on('data', (chunk) => {
+      process.stderr.write(chunk);
+      const text = stripAnsi(chunk.toString());
+      log.write(text);
+      err.push(text);
+    });
+    child.on('error', () => {
+      clearTimeout(timer);
+      resolve({ code: 1, timedOut });
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      out.flush();
+      err.flush();
+      resolve({ code: code ?? 1, timedOut });
+    });
   });
-  results.push({ suite, ok: code === 0 });
 }
 
-const failed = results.some((r) => !r.ok);
-if (exited) console.error('\nThe server stopped during the run.');
-if (failed || exited) {
+const outcomes = new Map();
+for (const suite of suites) outcomes.set(suite, await runSuite(suite));
+
+// ---- Recap ------------------------------------------------------------------------------------------
+
+const expected =
+  suites.length === 1 && suites[0] === 'run-all.mjs'
+    ? readdirSync(TESTS)
+        .filter((f) => /^day\d+[a-z]?\.mjs$/.test(f))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    : suites;
+
+console.log('\n================ RECAP ================');
+let problems = 0;
+for (const name of expected) {
+  const e = entries.get(name);
+  if (!e) {
+    console.log(`${red('NOT RUN')}  ${name}`);
+    problems += 1;
+    continue;
+  }
+  if (e.passed === null) {
+    const o = outcomes.get(name) ?? outcomes.get('run-all.mjs');
+    console.log(`${red('NO RESULT')}  ${name}${o?.timedOut ? ' (timed out)' : ' (crashed or stopped early)'}`);
+    for (const line of e.tail) console.log(`    ${line}`);
+    problems += 1;
+    continue;
+  }
+  const ok = e.failed === 0;
+  console.log(`${ok ? green('PASS') : red('FAIL')}  ${name.padEnd(11)} ${e.passed} passed, ${e.failed} failed`);
+  if (!ok) problems += 1;
+}
+
+const failures = [...entries.entries()].flatMap(([name, e]) => e.failures.map((f) => `[${name}] ${f}`));
+if (failures.length) {
+  console.log('\nFailed checks:');
+  for (const f of failures) console.log(`  ${f}`);
+}
+
+const badExit = [...outcomes.values()].some((o) => o.code !== 0);
+if (exited) console.log(`\n${red('The server stopped during the run.')}`);
+if (problems > 0 || badExit || exited) {
   const lines = tail.filter((l) => !l.includes('"msg":"slow query"'));
-  if (lines.length) console.error(`\nServer warnings and errors during the run:\n${lines.slice(-30).join('\n')}`);
+  if (lines.length) console.log(`\nServer warnings and errors during the run:\n${lines.slice(-30).join('\n')}`);
+  console.log(`\n${red('Problems found.')} Share this RECAP (the full output is in tests/last-run.log).`);
+} else {
+  console.log(`\n${green('All suites passed.')}`);
 }
 
 await stop();
-process.exit(failed ? 1 : 0);
+await new Promise((resolve) => log.end(resolve));
+process.exit(problems > 0 || badExit || exited ? 1 : 0);
 
 // File: server/tests/with-server.mjs
 // End of file
