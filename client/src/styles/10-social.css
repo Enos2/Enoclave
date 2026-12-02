@@ -1,0 +1,60 @@
+/* =============================================================================
+Project : Enoclave - private, end-to-end encrypted web chat
+File    : client/src/styles/10-social.css
+Purpose : Styles for the social features and message plug-ins: the navigation
+          tabs, the message-requests section, online dot, the message ⋯ menu and
+          its popover, reaction chips and the reaction row, the inline editor,
+          the flag line, the pinned bar, the request banner and the full-page
+          screens (Settings, Contacts). Loaded automatically by lib/slots.js.
+============================================================================== */
+.nav { display: flex; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.nav a { flex: 1; text-align: center; padding: 6px; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 13.5px; }
+.nav a.active { background: var(--bg); color: var(--text); }
+
+.requests { padding: 6px 6px 0; border-bottom: 1px solid var(--line); }
+.requests h3 { margin: 6px 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: none; }
+.block { display: block; }
+.pad { padding: 14px; }
+.danger-text { color: var(--danger) !important; }
+
+.msg-tools { position: relative; opacity: 0; transition: opacity .15s; }
+.msg:hover .msg-tools, .msg-tools:focus-within { opacity: 1; }
+@media (hover: none) { .msg-tools { opacity: 1; } }
+.tiny { padding: 0 8px; font-size: 14px; line-height: 20px; }
+.popover { position: absolute; z-index: 8; top: 100%; min-width: 210px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px; display: grid; gap: 2px; box-shadow: 0 8px 24px #0003; }
+.mine .popover { right: 0; } .theirs .popover { left: 0; }
+.menu-item { background: transparent; color: var(--text); text-align: left; font-weight: 500; padding: 7px 10px; border-radius: 8px; }
+.menu-item:hover { background: var(--bg); }
+.react-row { display: flex; gap: 2px; padding: 2px 2px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.emoji { background: transparent; padding: 3px 5px; font-size: 18px; border-radius: 8px; }
+.emoji:hover, .emoji.on { background: var(--bg); }
+.emoji.on { outline: 1px solid var(--accent); }
+
+.reaction-row, .flag-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; font-size: 12px; color: var(--muted); }
+.chip { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; font-size: 12.5px; font-weight: 500; }
+.chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+
+.edit-box { display: grid; gap: 6px; min-width: 220px; }
+.edit-box textarea { resize: none; }
+
+.pins-bar { border-bottom: 1px solid var(--line); background: var(--panel); }
+.pins-head { display: flex; gap: 8px; align-items: center; width: 100%; background: transparent; color: var(--text); text-align: left; font-weight: 500; padding: 7px 14px; border-radius: 0; overflow: hidden; white-space: nowrap; }
+.pins-head .grow { overflow: hidden; text-overflow: ellipsis; }
+.pins-list { margin: 0; padding: 0 14px 8px 36px; display: grid; gap: 4px; font-size: 14px; }
+
+.request-banner { padding: 10px 14px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); display: grid; gap: 8px; }
+.request-banner p { margin: 0; }
+
+.page { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.page-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.page-body { padding: 14px; overflow-y: auto; display: grid; gap: 10px; align-content: start; max-width: 640px; width: 100%; }
+.page-body h3 { margin: 10px 0 0; }
+.toggle, .choice { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.toggle input { width: auto; margin-top: 3px; } .choice select { width: auto; max-width: 55%; }
+.people { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.people li { display: flex; align-items: center; gap: 8px; }
+.people .chat-item { flex: 1; }
+
+/* File: client/src/styles/10-social.css */
+/* End of file */
