@@ -5,24 +5,29 @@
 //           server stores ciphertext only and never learns the content.
 //           createScheduled runs in one transaction under a per-user lock (so
 //           parallel requests cannot exceed the cap of 50 pending messages) and
-//           checks: the recipient exists, YOU have not blocked them (if THEY
-//           blocked you the schedule is accepted and silently dropped at
-//           delivery, so a blocked sender learns nothing), and the delivery
-//           time is between 10 seconds and 30 days from the SERVER's clock
-//           (checked inside SQL, so a wrong client clock cannot cheat).
+//           checks: the recipient exists, YOU have not blocked them, and the
+//           delivery time is between 10 seconds and 30 days from the SERVER's
+//           clock (checked inside SQL, so a wrong client clock cannot cheat).
+//           Whether the recipient will actually accept the message is decided
+//           at DELIVERY time, because their settings may change meanwhile.
 //           listScheduled returns a user's pending items WITHOUT their
 //           ciphertext; cancelScheduled lets only the sender cancel.
 //           deliverDue is called by the delivery job: in ONE transaction it
 //           locks the due rows (SKIP LOCKED, so two processes never take the
-//           same row), and for each one applies the rules - sender blocked the
-//           recipient: failed; recipient blocked the sender or the sender is
-//           suspended: dropped silently; otherwise the message is inserted (its
-//           disappearing and burn timers start NOW, at delivery) - and deletes
-//           the schedule row. Insert and delete share a transaction, so a crash
-//           can never duplicate or lose a message. It returns the outcomes so
-//           the caller can notify people AFTER the commit.
+//           same row) and applies the SAME rules as a normal send, through
+//           models/Privacy.js routeMessage: sender blocked the recipient, the
+//           recipient accepts only people they know, or the request limit is
+//           used up - the sender is told ('failed' with reason blocked,
+//           not_accepting or request_limit); recipient blocked the sender,
+//           sender declined, or sender suspended - dropped silently; otherwise
+//           the message is inserted (its disappearing and burn timers start NOW,
+//           at delivery) - and the schedule row is deleted. Insert and delete
+//           share a transaction, so a crash can never duplicate or lose a
+//           message. It returns the outcomes so the caller can notify people
+//           AFTER the commit.
 // =============================================================================
 import { query, withTransaction } from '../config/db.js';
+import { routeMessage } from './Privacy.js';
 
 const MAX_PENDING = 50;
 
@@ -82,19 +87,23 @@ export async function deliverDue(limit = 50) {
       [limit]
     );
 
+    const exec = (text, params) => c.query(text, params);
     const results = [];
     for (const s of due.rows) {
-      const state = await c.query(
-        `SELECT EXISTS (SELECT 1 FROM blocks WHERE blocker_id = $1 AND blocked_id = $2) AS i_blocked,
-                EXISTS (SELECT 1 FROM blocks WHERE blocker_id = $2 AND blocked_id = $1) AS blocked_me,
-                EXISTS (SELECT 1 FROM users WHERE id = $1 AND suspended_until IS NOT NULL AND suspended_until > now()) AS suspended`,
-        [s.from_id, s.to_id]
+      const verdict = await routeMessage(s.from_id, s.to_id, exec);
+      const suspended = await c.query(
+        'SELECT 1 FROM users WHERE id = $1 AND suspended_until IS NOT NULL AND suspended_until > now()',
+        [s.from_id]
       );
-      const st = state.rows[0];
 
-      if (st.i_blocked) {
-        results.push({ type: 'failed', id: s.id, fromId: s.from_id, reason: 'blocked' });
-      } else if (st.blocked_me || st.suspended) {
+      if (verdict.action === 'error') {
+        results.push({
+          type: 'failed',
+          id: s.id,
+          fromId: s.from_id,
+          reason: verdict.code === 'i_blocked' ? 'blocked' : verdict.code,
+        });
+      } else if (verdict.action === 'drop' || suspended.rowCount) {
         results.push({ type: 'dropped', id: s.id });
       } else {
         const ins = await c.query(
