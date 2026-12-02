@@ -1,0 +1,28 @@
+<!-- =============================================================================
+Project : Enoclave - private, end-to-end encrypted web chat
+File    : client/index.html
+Purpose : The single HTML page of the web app. It only provides the empty
+          <div id="root"> that React fills and loads src/main.jsx. The
+          referrer policy "no-referrer" stops the browser from telling other
+          sites which page the user came from (including invite links, whose
+          secret travels in the URL). The strict Content-Security-Policy is NOT
+          set here, because the Vite dev server needs inline scripts; it must
+          be sent as an HTTP header by the production host (see docs/DEPLOY.md
+          and README.md).
+============================================================================== -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Enoclave</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+<!-- File: client/index.html -->
+<!-- End of file -->
