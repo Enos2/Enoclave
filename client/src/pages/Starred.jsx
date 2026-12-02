@@ -1,0 +1,120 @@
+// =============================================================================
+// Project : Enoclave - private, end-to-end encrypted web chat
+// File    : client/src/pages/Starred.jsx
+// Purpose : The Starred page at "#/starred" (it declares route.nav, so it appears
+//           in the menu by itself). Stars are PRIVATE bookmarks; the server
+//           returns the starred messages as ciphertext and this page decrypts
+//           them on this device: direct messages with the key ring of the chat
+//           (actions/keys), group messages with the key of their epoch
+//           (downloading the group's keys first when needed). Each entry shows who
+//           wrote it, where (the person or group), when, the text and links to the
+//           chat; "Remove star" unstars it. A message that cannot be decrypted on
+//           this device shows a lock note; an entry whose chat no longer exists
+//           (for example a deleted account) is skipped.
+// =============================================================================
+import { useEffect, useState } from 'react';
+import { applyStar } from '../actions/message-extras.js';
+import { ensurePeer } from '../actions/direct.js';
+import { decryptGroup } from '../actions/group-keys.js';
+import { ensureKeys, refreshGroup } from '../actions/groups.js';
+import PageHeader from '../components/PageHeader.jsx';
+import { api } from '../lib/api.js';
+import { decryptFrom } from '../lib/keys.js';
+import { useStore } from '../lib/store.js';
+
+export const route = { path: '/starred', nav: { label: 'Starred', order: 30 } };
+
+async function describe({ kind, message: m }, meId, groups) {
+  if (kind === 'direct') {
+    const peerId = m.from === meId ? m.to : m.from;
+    const peer = await ensurePeer(peerId);
+    return {
+      id: m.id,
+      kind,
+      text: await decryptFrom(peer, m.ciphertext, m.iv),
+      who: m.from === meId ? 'You' : `@${peer.username}`,
+      where: `@${peer.username}`,
+      link: `#/chat/${peerId}`,
+      at: Date.parse(m.createdAt),
+    };
+  }
+  let info = groups.get(m.groupId);
+  if (!info) {
+    info = await refreshGroup(m.groupId);
+    await ensureKeys(m.groupId);
+    groups.set(m.groupId, info);
+  }
+  const sender = info.members.find((x) => x.id === m.from);
+  return {
+    id: m.id,
+    kind,
+    text: await decryptGroup(m.groupId, m.epoch, m.ciphertext, m.iv),
+    who: m.from === meId ? 'You' : `@${sender?.username ?? 'former member'}`,
+    where: info.group.name,
+    link: `#/group/${m.groupId}`,
+    at: Date.parse(m.createdAt),
+  };
+}
+
+export default function Starred() {
+  const meId = useStore((s) => s.me?.id);
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { starred } = await api.starred.list(100);
+        const groups = new Map();
+        const out = [];
+        for (const entry of starred) {
+          try {
+            out.push(await describe(entry, meId, groups));
+          } catch {
+            /* the chat or the person is gone: skip */
+          }
+        }
+        if (!cancelled) setItems(out);
+      } catch (err) {
+        if (!cancelled) setError(err.message);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [meId]);
+
+  async function unstar(item) {
+    try {
+      await (item.kind === 'direct' ? api.starred.removeDirect(item.id) : api.starred.removeGroup(item.id));
+      applyStar(item.id, false);
+      setItems((list) => list.filter((x) => x.id !== item.id));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  return (
+    <section className="page">
+      <PageHeader title="Starred messages" />
+      <div className="page-body">
+        {error && <p className="error" role="alert">{error}</p>}
+        {items === null && !error && <p className="muted">Loading…</p>}
+        {items?.length === 0 && <p className="muted">No starred messages yet. Open a message's ⋯ menu and choose “Star”.</p>}
+        {items?.map((item) => (
+          <article key={item.id} className="starred-item">
+            <div className="muted small">
+              {item.who} · <a href={item.link}>{item.where}</a> · {new Date(item.at).toLocaleString()}
+            </div>
+            <div className="text">{item.text === null ? '🔒 This message cannot be decrypted on this device.' : item.text}</div>
+            <button type="button" className="link small" onClick={() => unstar(item)}>Remove star</button>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// File: client/src/pages/Starred.jsx
+// End of file

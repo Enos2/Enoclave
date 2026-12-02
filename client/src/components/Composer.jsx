@@ -1,18 +1,21 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
 // File    : client/src/components/Composer.jsx
-// Purpose : The message box. Enter sends, Shift+Enter adds a line (and a
-//           composition in progress, for example with an input method, is not
-//           cut off). Messages are limited to 3000 characters, which always fits
-//           the server's ciphertext limit even for 4-byte characters. The select
-//           chooses the kind of message: normal, disappearing after 1 hour or 24
-//           hours (the server deletes it then), or burn-after-read, which starts
-//           a 10-second or 1-minute countdown when the other person reads it.
-//           While typing it tells the other person at most every 3 seconds that
-//           you are typing (and that you stopped when you send). The text box is
-//           cleared at once when a message is sent; if encryption fails the text
-//           is put back and the error is shown. Sending several messages in a row
-//           is allowed (they are delivered in order).
+// Purpose : The message box, shared by direct chats and groups. Enter sends,
+//           Shift+Enter adds a line (and a composition in progress, for example
+//           with an input method, is not cut off). Messages are limited to 3000
+//           characters, which always fits the server's ciphertext limit even for
+//           4-byte characters. The select chooses the kind of message: normal,
+//           disappearing after 1 hour or 24 hours (the server deletes it then),
+//           or - when allowBurn is true - burn-after-read, which starts a
+//           10-second or 1-minute countdown when the other person reads it.
+//           HOW IT SENDS: by default it sends a direct message to peerId. A chat
+//           that works differently passes its own send(text, opts) (groups do)
+//           and typing(isTyping), or typing={false} for none. While typing it
+//           tells the other side at most every 3 seconds that you are typing
+//           (and that you stopped when you send). The text box is cleared at once
+//           when a message is sent; if encryption fails the text is put back and
+//           the error is shown. Sending several messages in a row is allowed.
 // =============================================================================
 import { useRef, useState } from 'react';
 import { sendMessage, sendTyping } from '../actions/direct.js';
@@ -25,11 +28,23 @@ const KINDS = [
   { label: 'Burns 1 min after it is read', value: 'burn:60' },
 ];
 
-export default function Composer({ peerId, disabled, onError }) {
+export default function Composer({
+  peerId,
+  disabled,
+  onError,
+  send,
+  typing,
+  allowBurn = true,
+  placeholder = 'Write an encrypted message…',
+}) {
   const [text, setText] = useState('');
   const [kind, setKind] = useState('');
   const lastTyping = useRef(0);
   const areaRef = useRef(null);
+
+  const kinds = allowBurn ? KINDS : KINDS.filter((k) => !k.value.startsWith('burn'));
+  const doSend = send ?? ((body, opts) => sendMessage(peerId, body, opts));
+  const doTyping = typing === false ? null : (typing ?? ((v) => sendTyping(peerId, v)));
 
   async function submit() {
     const body = text.trim();
@@ -38,9 +53,9 @@ export default function Composer({ peerId, disabled, onError }) {
     const opts = type === 'ttl' ? { ttlSeconds: Number(amount) } : type === 'burn' ? { burnAfterReadSeconds: Number(amount) } : {};
     setText('');
     lastTyping.current = 0;
-    sendTyping(peerId, false);
+    doTyping?.(false);
     try {
-      await sendMessage(peerId, body, opts);
+      await doSend(body, opts);
     } catch (err) {
       setText(body);
       onError(err.message || 'Could not send the message');
@@ -51,9 +66,9 @@ export default function Composer({ peerId, disabled, onError }) {
   function onChange(e) {
     setText(e.target.value);
     const now = Date.now();
-    if (e.target.value && now - lastTyping.current > 3000) {
+    if (doTyping && e.target.value && now - lastTyping.current > 3000) {
       lastTyping.current = now;
-      sendTyping(peerId, true);
+      doTyping(true);
     }
   }
 
@@ -73,7 +88,7 @@ export default function Composer({ peerId, disabled, onError }) {
       }}
     >
       <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Message type" disabled={disabled}>
-        {KINDS.map((k) => (
+        {kinds.map((k) => (
           <option key={k.value} value={k.value}>{k.label}</option>
         ))}
       </select>
@@ -82,10 +97,10 @@ export default function Composer({ peerId, disabled, onError }) {
         value={text}
         onChange={onChange}
         onKeyDown={onKeyDown}
-        onBlur={() => sendTyping(peerId, false)}
+        onBlur={() => doTyping?.(false)}
         rows={Math.min(6, Math.max(1, text.split('\n').length))}
         maxLength={3000}
-        placeholder="Write an encrypted message…"
+        placeholder={placeholder}
         aria-label="Message"
         disabled={disabled}
       />

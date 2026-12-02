@@ -1,0 +1,33 @@
+/* =============================================================================
+Project : Enoclave - private, end-to-end encrypted web chat
+File    : client/src/styles/20-groups.css
+Purpose : Styles for groups: the sidebar section, sender labels over group
+          bubbles, the management panel (members, roles, invite link box, picked
+          people chips) and the starred-messages page. Loaded automatically by
+          lib/slots.js.
+============================================================================== */
+.groups { padding: 6px 6px 0; border-bottom: 1px solid var(--line); }
+.groups h3 { display: flex; justify-content: space-between; align-items: center; margin: 6px 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.groups-empty { padding: 0 10px 8px; margin: 0; }
+.plus { text-decoration: none; font-size: 18px; line-height: 1; padding: 0 6px; border-radius: 6px; }
+.plus:hover { background: var(--bg); }
+
+.group-msg { display: flex; flex-direction: column; max-width: 78%; }
+.group-msg.mine { align-self: flex-end; align-items: flex-end; }
+.group-msg.theirs { align-self: flex-start; }
+.group-msg .msg { max-width: 100%; }
+.sender { font-size: 12px; font-weight: 600; color: var(--accent); margin: 4px 8px 0; }
+
+.info { padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--panel); display: grid; gap: 8px; max-height: 55vh; overflow-y: auto; }
+.info h4 { margin: 10px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.member { display: flex; align-items: center; gap: 8px; }
+.role { font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--muted); }
+.copybox { display: flex; gap: 6px; }
+.copybox input { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.picked { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.starred-item { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel); display: grid; gap: 4px; }
+.starred-item .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* File: client/src/styles/20-groups.css */
+/* End of file */
