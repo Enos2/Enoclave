@@ -1,25 +1,29 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
 // File    : client/src/components/Message.jsx
-// Purpose : One chat bubble, now built from plug-in parts so features never
-//           edit this file again. The text is rendered as plain text (React
-//           escapes it and line breaks are kept), so a message can never inject
-//           HTML or script; a message this device cannot decrypt shows a lock
-//           note. The small line under the text shows markers (🔥 burn after
-//           read, ⏱ will disappear, "edited") and the time; for the user's OWN
-//           messages also the delivery state: … sending, ✓ sent, ✓✓ delivered,
-//           blue ✓✓ read, or "Not sent" with the server's reason. Components
-//           from src/messageExtras (reaction chips, star/pin flags ...) are
-//           drawn under the bubble. A ⋯ button opens a menu made of every
+// Purpose : One chat bubble, built from plug-in parts so features never edit this
+//           file. THE BODY: plain text is rendered as plain text (React escapes
+//           it and line breaks are kept), so a message can never inject HTML or
+//           script. A TYPED message (a file, a voice note ...) is decoded with
+//           lib/payload.js - which validates every field strictly - and drawn by
+//           the module in src/plugins/messageBodies that declares that kind; an
+//           unknown or invalid payload shows "Unsupported message". A message this
+//           device cannot decrypt shows a lock note. The small line under the body
+//           shows markers (🔥 burn after read, ⏱ will disappear, "edited") and the
+//           time; for the user's OWN messages also delivery state: … sending, ✓
+//           sent, ✓✓ delivered, blue ✓✓ read, or "Not sent" with the reason.
+//           Components from src/messageExtras (reaction chips, star/pin flags ...)
+//           are drawn under the bubble. A ⋯ button opens a menu made of every
 //           component in src/messageActions (react, edit, star, pin, unsend ...);
-//           the menu closes when clicking elsewhere. "Edit" turns the bubble
-//           into an inline editor that sends the new text re-encrypted through
-//           ctx.edit. ctx describes the open chat (see components/ChatView.jsx);
-//           tools gives actions the way to close the menu or start editing.
+//           the menu closes when clicking elsewhere. "Edit" turns the bubble into
+//           an inline editor that sends the new text re-encrypted through
+//           ctx.edit. ctx describes the open chat (see components/ChatView.jsx).
 // =============================================================================
 import { useEffect, useRef, useState } from 'react';
-import { messageActions, messageExtras } from '../lib/slots.js';
+import { decodePayload } from '../lib/payload.js';
+import { messageActions, messageExtras, plugins } from '../lib/slots.js';
 
+const BODIES = plugins('messageBodies');
 const time = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 function Ticks({ status }) {
@@ -28,6 +32,15 @@ function Ticks({ status }) {
   if (status === 'delivered') return <span className="ticks" title="Delivered">✓✓</span>;
   if (status === 'read') return <span className="ticks read" title="Read">✓✓</span>;
   return null;
+}
+
+function Body({ m, ctx }) {
+  if (m.undecryptable) return <em className="muted">🔒 This message cannot be decrypted on this device.</em>;
+  const p = decodePayload(m.text);
+  if (p.kind === 'text') return <span className="text">{p.text}</span>;
+  const found = BODIES.find((b) => b.meta.kind === p.kind);
+  if (!found) return <em className="muted">Unsupported message. Update the app to see it.</em>;
+  return <found.Component p={p} m={m} ctx={ctx} />;
 }
 
 function EditBox({ m, ctx, done }) {
@@ -93,13 +106,7 @@ export default function Message({ m, status, ctx }) {
   return (
     <div className={`msg ${m.mine ? 'mine' : 'theirs'}`}>
       <div className={`bubble${status === 'failed' ? ' failed' : ''}`}>
-        {editing ? (
-          <EditBox m={m} ctx={ctx} done={() => setEditing(false)} />
-        ) : m.undecryptable ? (
-          <em className="muted">🔒 This message cannot be decrypted on this device.</em>
-        ) : (
-          <span className="text">{m.text}</span>
-        )}
+        {editing ? <EditBox m={m} ctx={ctx} done={() => setEditing(false)} /> : <Body m={m} ctx={ctx} />}
         <span className="meta">
           {m.burn ? '🔥 ' : ''}
           {m.expiresAt ? '⏱ ' : ''}

@@ -4,13 +4,14 @@
 // Purpose : The Starred page at "#/starred" (it declares route.nav, so it appears
 //           in the menu by itself). Stars are PRIVATE bookmarks; the server
 //           returns the starred messages as ciphertext and this page decrypts
-//           them on this device: direct messages with the key ring of the chat
-//           (actions/keys), group messages with the key of their epoch
-//           (downloading the group's keys first when needed). Each entry shows who
-//           wrote it, where (the person or group), when, the text and links to the
-//           chat; "Remove star" unstars it. A message that cannot be decrypted on
-//           this device shows a lock note; an entry whose chat no longer exists
-//           (for example a deleted account) is skipped.
+//           them on this device: direct messages with the key ring of the chat,
+//           group messages with the key of their epoch (downloading the group's
+//           keys first when needed). Each entry shows who wrote it, where (the
+//           person or group), when, the text and a link to the chat; a starred
+//           file or voice note shows a short label (📎 name, 🎤 Voice message);
+//           "Remove star" unstars it. A message that cannot be decrypted on this
+//           device shows a lock note; an entry whose chat no longer exists (for
+//           example a deleted account) is skipped.
 // =============================================================================
 import { useEffect, useState } from 'react';
 import { applyStar } from '../actions/message-extras.js';
@@ -20,9 +21,12 @@ import { ensureKeys, refreshGroup } from '../actions/groups.js';
 import PageHeader from '../components/PageHeader.jsx';
 import { api } from '../lib/api.js';
 import { decryptFrom } from '../lib/keys.js';
+import { previewOf } from '../lib/payload.js';
 import { useStore } from '../lib/store.js';
 
 export const route = { path: '/starred', nav: { label: 'Starred', order: 30 } };
+
+const show = (raw) => (raw === null ? null : previewOf(raw));
 
 async function describe({ kind, message: m }, meId, groups) {
   if (kind === 'direct') {
@@ -31,7 +35,7 @@ async function describe({ kind, message: m }, meId, groups) {
     return {
       id: m.id,
       kind,
-      text: await decryptFrom(peer, m.ciphertext, m.iv),
+      text: show(await decryptFrom(peer, m.ciphertext, m.iv)),
       who: m.from === meId ? 'You' : `@${peer.username}`,
       where: `@${peer.username}`,
       link: `#/chat/${peerId}`,
@@ -48,7 +52,7 @@ async function describe({ kind, message: m }, meId, groups) {
   return {
     id: m.id,
     kind,
-    text: await decryptGroup(m.groupId, m.epoch, m.ciphertext, m.iv),
+    text: show(await decryptGroup(m.groupId, m.epoch, m.ciphertext, m.iv)),
     who: m.from === meId ? 'You' : `@${sender?.username ?? 'former member'}`,
     where: info.group.name,
     link: `#/group/${m.groupId}`,

@@ -1,0 +1,39 @@
+/* =============================================================================
+Project : Enoclave - private, end-to-end encrypted web chat
+File    : client/src/styles/30-media.css
+Purpose : Styles for attachments, voice notes, the message-box tools (attach,
+          record, schedule, poll and their popovers) and the polls panel. Loaded
+          automatically by lib/slots.js.
+============================================================================== */
+.composer { flex-wrap: wrap; }
+.composer-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.tool { padding: 6px 9px; font-size: 16px; line-height: 1; }
+.tool-wrap { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.tool-note { white-space: nowrap; }
+.tool-pop { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 9; width: 280px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 8px; box-shadow: 0 8px 28px #0004; }
+.tool-pop.wide { width: 330px; }
+.tool-pop p { margin: 0; }
+.tiny-btn { padding: 4px 10px; font-size: 13px; }
+.tool-send { padding: 4px 10px; font-size: 13px; margin-left: 6px; }
+.recording { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; color: var(--danger); font-weight: 600; }
+.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+
+.file-card, .voice-card { display: grid; gap: 6px; min-width: 200px; }
+.file-line { display: flex; align-items: center; gap: 8px; }
+.file-name { font-weight: 600; overflow-wrap: anywhere; }
+.file-image { max-width: min(100%, 320px); max-height: 320px; border-radius: 8px; display: block; }
+.voice-card audio { width: 100%; max-width: 280px; }
+
+.polls-bar { border-bottom: 1px solid var(--line); background: var(--panel); }
+.polls-list { padding: 4px 14px 12px; display: grid; gap: 12px; max-height: 45vh; overflow-y: auto; }
+.poll { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; background: var(--bg); }
+.poll header { display: grid; gap: 2px; }
+.poll-option { position: relative; display: flex; justify-content: space-between; gap: 10px; align-items: center; width: 100%; overflow: hidden; background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 500; text-align: left; }
+.poll-option.mine { border-color: var(--accent); }
+.poll-bar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.poll-label, .poll-count { position: relative; }
+.poll-count { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+
+/* File: client/src/styles/30-media.css */
+/* End of file */

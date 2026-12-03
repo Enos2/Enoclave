@@ -5,10 +5,12 @@
 //           message and a count, expanding to the full list on click. Pinned
 //           messages arrive from the server as ciphertext and are decrypted on
 //           this device through ctx.decrypt (the chat knows which keys apply); a
-//           pin that cannot be decrypted shows a lock note. Nothing is drawn when
-//           the chat has no pins.
+//           pin that cannot be decrypted shows a lock note, and a pinned file or
+//           voice note shows a short label (📎 name, 🎤 Voice message) instead of
+//           its raw content. Nothing is drawn when the chat has no pins.
 // =============================================================================
 import { useEffect, useState } from 'react';
+import { previewOf } from '../lib/payload.js';
 import { useStore } from '../lib/store.js';
 
 const NONE = [];
@@ -32,7 +34,7 @@ export default function Pins({ ctx }) {
   }, [pins, ctx]);
 
   if (!pins.length) return null;
-  const label = (id) => (texts[id] === undefined ? '…' : texts[id] === null ? '🔒 cannot be decrypted' : short(texts[id]));
+  const label = (id) => (texts[id] === undefined ? '…' : texts[id] === null ? '🔒 cannot be decrypted' : short(previewOf(texts[id])));
 
   return (
     <div className="pins-bar">
