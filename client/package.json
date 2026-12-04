@@ -9,7 +9,10 @@
     "build": "vite build",
     "preview": "vite preview --port 5173 --strictPort",
     "check": "node ../tools/check-files.mjs client",
-    "icons": "node ../tools/make-icons.mjs"
+    "icons": "node ../tools/make-icons.mjs",
+    "e2e": "node e2e/run.mjs",
+    "e2e:headed": "node e2e/run.mjs --headed",
+    "e2e:prod": "node e2e/run.mjs --preview"
   },
   "keywords": [],
   "type": "module",
@@ -17,10 +20,11 @@
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "socket.io-client": "^4.8.4"
+    "socket.io-client": "^4.2.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
+    "playwright": "^1.65.2",
     "vite": "^8.3.8"
   }
 }

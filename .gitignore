@@ -18,3 +18,5 @@ server/storage/
 
 # File: .gitignore
 # End of file
+client/e2e/artifacts/
+client/e2e/last-run.log
