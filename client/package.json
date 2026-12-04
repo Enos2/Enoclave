@@ -7,8 +7,9 @@
     "test": "node --test tests/*.test.mjs",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview",
-    "check": "node ../tools/check-files.mjs client"
+    "preview": "vite preview --port 5173 --strictPort",
+    "check": "node ../tools/check-files.mjs client",
+    "icons": "node ../tools/make-icons.mjs"
   },
   "keywords": [],
   "type": "module",

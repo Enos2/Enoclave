@@ -1,14 +1,16 @@
 <!-- =============================================================================
 Project : Enoclave - private, end-to-end encrypted web chat
 File    : client/index.html
-Purpose : The single HTML page of the web app. It only provides the empty
-          <div id="root"> that React fills and loads src/main.jsx. The
-          referrer policy "no-referrer" stops the browser from telling other
-          sites which page the user came from (including invite links, whose
-          secret travels in the URL). The strict Content-Security-Policy is NOT
-          set here, because the Vite dev server needs inline scripts; it must
-          be sent as an HTTP header by the production host (see docs/DEPLOY.md
-          and README.md).
+Purpose : The single HTML page of the web app. It provides the empty <div
+          id="root"> that React fills and loads src/main.jsx, and what makes the
+          app installable: the web app manifest, the theme colour, the icons
+          (an SVG favicon and a PNG touch icon for iPhone/iPad) and the
+          "standalone app" hints. The referrer policy "no-referrer" stops the
+          browser from telling other sites which page the user came from
+          (including invite links, whose secret travels in the URL). The strict
+          Content-Security-Policy is NOT set here, because the Vite dev server
+          needs inline scripts; it must be sent as an HTTP header by the
+          production host (see docs/HOSTING.md and tools/make-csp.mjs).
 ============================================================================== -->
 <!doctype html>
 <html lang="en">
@@ -17,6 +19,13 @@ Purpose : The single HTML page of the web app. It only provides the empty
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#1f8f84" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Enoclave" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Enoclave</title>
   </head>
   <body>
