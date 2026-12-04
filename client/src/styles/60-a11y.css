@@ -1,0 +1,36 @@
+/* =============================================================================
+Project : Enoclave - private, end-to-end encrypted web chat
+File    : client/src/styles/60-a11y.css
+Purpose : Accessibility rules. .sr-only hides content visually but keeps it for
+          screen readers (used by the message announcer and form legends). The
+          skip button is off-screen until it receives keyboard focus. Every
+          interactive element gets a clear, thick focus ring. People who asked their
+          device to reduce motion get no animations and transitions. In Windows
+          high-contrast (forced colors) mode, bubbles, chips and tiles get real
+          borders. On touch screens, buttons and drop-downs are at least 40 px tall
+          so they are easy to hit. Loaded automatically by lib/slots.js.
+============================================================================== */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip-link { position: absolute; left: -9999px; top: 8px; z-index: 2000; }
+.skip-link:focus { left: 8px; }
+#main-content:focus { outline: none; }
+
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible,
+textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}
+
+@media (forced-colors: active) {
+  .bubble, .chip, .poll-option, .tile, .evidence { border: 1px solid CanvasText; }
+  .badge, .dot { forced-color-adjust: none; }
+}
+
+@media (pointer: coarse) {
+  button, select { min-height: 40px; }
+  .tiny, .tiny-btn { min-height: 32px; }
+}
+
+/* File: client/src/styles/60-a11y.css */
+/* End of file */

@@ -1,0 +1,24 @@
+/* =============================================================================
+Project : Enoclave - private, end-to-end encrypted web chat
+File    : client/src/styles/50-theme.css
+Purpose : Lets the user override the device's light/dark setting. The base
+          stylesheet follows prefers-color-scheme; when lib/theme.js puts
+          data-theme="light" or data-theme="dark" on the root element, these rules
+          (more specific than the media query) force the matching colours and the
+          matching browser widgets (color-scheme). With no attribute ("same as my
+          device") nothing here applies. The values are the same tokens as
+          styles.css. Loaded automatically by lib/slots.js.
+============================================================================== */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f5f6f8; --panel: #ffffff; --line: #e1e4ea; --text: #15181e; --muted: #667085;
+  --accent: #1f8f84; --accent-text: #ffffff; --mine: #d9f2ee; --theirs: #eceff3; --danger: #d92d3a; --ok: #1a7f5a;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e1116; --panel: #161b22; --line: #262d36; --text: #e6edf3; --muted: #8b949e;
+  --accent: #3fb6a8; --accent-text: #04120f; --mine: #12332f; --theirs: #1d242d; --danger: #f0616d; --ok: #3fb68b;
+}
+
+/* File: client/src/styles/50-theme.css */
+/* End of file */
