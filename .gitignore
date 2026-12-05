@@ -1,10 +1,12 @@
 # =============================================================================
 # Project : Enoclave - private, end-to-end encrypted web chat
 # File    : .gitignore
-# Purpose : Keeps secrets, dependencies, uploaded user files and build output
-#           out of Git. Real environment files (.env, .env.production) are
-#           ignored; only the .example templates are tracked. The negation
-#           lines MUST stay below ".env.*" or they would have no effect.
+# Purpose : Keeps secrets, dependencies, uploaded user files, test output and
+#           build results out of Git. Real environment files (.env, .env.*) are
+#           ignored; only the .example templates are tracked. The negation lines
+#           MUST stay below ".env.*" or they would have no effect. The browser
+#           tests write failure screenshots to client/e2e/artifacts (their log,
+#           last-run.log, is already covered by *.log).
 # =============================================================================
 node_modules/
 .env
@@ -15,8 +17,7 @@ dist/
 *.log
 .DS_Store
 server/storage/
+client/e2e/artifacts/
 
 # File: .gitignore
 # End of file
-client/e2e/artifacts/
-client/e2e/last-run.log

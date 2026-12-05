@@ -1,0 +1,34 @@
+# =============================================================================
+# Project : Enoclave - private, end-to-end encrypted web chat
+# File    : .github/dependabot.yml
+# Purpose : Asks GitHub's Dependabot to open a pull request every week for
+#           dependencies that are outdated or have a known vulnerability: the API
+#           (server), the web app (client) and the GitHub Actions used by the
+#           workflows. Every pull request runs the full CI first, so an update is
+#           only merged when the server suites, the unit tests, the production
+#           build and the browser tests still pass. At most five pull requests per
+#           folder are open at a time. For a security product, supply-chain hygiene
+#           is part of the product: read each update's changelog, and be most
+#           careful with anything touching cryptography, authentication, web
+#           sockets or push (web-push, socket.io, bcryptjs, jsonwebtoken, zod).
+# =============================================================================
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /client
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+# File: .github/dependabot.yml
+# End of file

@@ -1,19 +1,20 @@
 # =============================================================================
 # Project : Enoclave - private, end-to-end encrypted web chat
 # File    : .github/workflows/server-tests.yml
-# Purpose : Runs every automated test suite on GitHub whenever server code is
-#           pushed (main or master) or a pull request touches it, and on demand
-#           from the Actions tab ("Run workflow"). It starts a throw-away
+# Purpose : Runs every automated test suite of the API on GitHub whenever server
+#           code is pushed (main or master) or a pull request touches it, and on
+#           demand from the Actions tab ("Run workflow"). It starts a throw-away
 #           PostgreSQL 16 container NEXT TO the job, so the tests run against a
-#           local database (fast, no Neon, no internet dependency) and never
-#           touch real data. SECURITY: no repository secrets are used. The
-#           database password exists only inside this job's private container,
-#           and a fresh random JWT secret is generated for every run. The job
-#           has read-only access to the repository, one run per branch at a time
-#           (older runs are cancelled), and a 45-minute limit. The full test log
-#           is attached to every run as the "test-log" artifact. The test runner
+#           local database (fast, no Neon, no internet dependency) and never touch
+#           real data. SECURITY: no repository secrets are used. The database
+#           password exists only inside this job's private container, and a fresh
+#           random JWT secret is generated for every run. The job has read-only
+#           access to the repository, one run per branch at a time (older runs are
+#           cancelled), and a 45-minute limit. The test runner
 #           (server/tests/with-server.mjs) starts the API itself in test mode and
-#           ends with a RECAP; the job fails if anything fails.
+#           ends with a RECAP; the job fails if anything fails. RESULTS: the RECAP
+#           is copied to the top of the run summary page, and the full test log is
+#           attached to every run as the "test-log" artifact.
 # =============================================================================
 name: Server tests
 
@@ -75,6 +76,20 @@ jobs:
 
       - name: Run every test suite
         run: npm test
+
+      - name: Put the RECAP in the run summary
+        if: always()
+        run: |
+          {
+            echo '### Server tests'
+            echo '```'
+            if grep -q ' RECAP ' tests/last-run.log 2>/dev/null; then
+              sed -n '/ RECAP /,$p' tests/last-run.log
+            else
+              echo 'No RECAP was produced (open the step logs).'
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Attach the full test log
         if: always()
