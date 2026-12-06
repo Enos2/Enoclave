@@ -8,13 +8,18 @@
 #           local database (fast, no Neon, no internet dependency) and never touch
 #           real data. SECURITY: no repository secrets are used. The database
 #           password exists only inside this job's private container, and a fresh
-#           random JWT secret is generated for every run. The job has read-only
-#           access to the repository, one run per branch at a time (older runs are
-#           cancelled), and a 45-minute limit. The test runner
+#           random JWT secret is generated for every run. The test job has
+#           read-only access to the repository, one run per branch at a time
+#           (older runs are cancelled), and a 45-minute limit. The test runner
 #           (server/tests/with-server.mjs) starts the API itself in test mode and
-#           ends with a RECAP; the job fails if anything fails. RESULTS: the RECAP
-#           is copied to the top of the run summary page, and the full test log is
-#           attached to every run as the "test-log" artifact.
+#           ends with a RECAP; the job fails if anything fails. RESULTS, three
+#           ways: the RECAP is copied to the top of the run summary page; the full
+#           test log is attached as the "test-log" artifact; and - for pushes and
+#           manual runs only, never for pull requests - a final job commits the
+#           RECAP to the orphan branch "ci-results" (file results/server.md), where
+#           it can be read without opening the Actions page. That job is the only
+#           one with write access, it cannot fail the run, and pushes to
+#           ci-results never start another workflow.
 # =============================================================================
 name: Server tests
 
@@ -71,33 +76,126 @@ jobs:
         run: echo "JWT_SECRET=$(openssl rand -hex 48)" >> "$GITHUB_ENV"
 
       - name: Install dependencies
+        id: install
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
       - name: Run every test suite
-        run: npm test
+        id: suites
+        shell: bash
+        run: npm test 2>&1 | tee "$RUNNER_TEMP/console.log"
 
-      - name: Put the RECAP in the run summary
-        if: always()
+      - name: Write the RECAP file
+        if: ${{ always() }}
+        shell: bash
         run: |
+          mkdir -p "$RUNNER_TEMP/recap"
           {
-            echo '### Server tests'
-            echo '```'
+            echo "Install dependencies: ${{ steps.install.outcome }}"
+            echo "Run every test suite: ${{ steps.suites.outcome }}"
+            echo
             if grep -q ' RECAP ' tests/last-run.log 2>/dev/null; then
               sed -n '/ RECAP /,$p' tests/last-run.log
             else
-              echo 'No RECAP was produced (open the step logs).'
+              echo 'No RECAP was produced. End of the console output:'
+              sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/console.log" 2>/dev/null | tail -n 120 || echo '(no console output)'
             fi
+          } | head -c 60000 > "$RUNNER_TEMP/recap/server.txt"
+          {
+            echo '### Server tests'
+            echo '```'
+            cat "$RUNNER_TEMP/recap/server.txt"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Upload the RECAP for publishing
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: recap-server
+          path: ${{ runner.temp }}/recap/server.txt
+          if-no-files-found: ignore
+
       - name: Attach the full test log
-        if: always()
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: test-log
           path: server/tests/last-run.log
           if-no-files-found: ignore
+
+  publish:
+    name: Publish the RECAP for review
+    needs: [test]
+    if: ${{ always() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-ci-results
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download the RECAP files
+        uses: actions/download-artifact@v4
+        with:
+          pattern: recap-*
+          path: ${{ runner.temp }}/recaps
+          merge-multiple: true
+
+      - name: Publish them to the ci-results branch
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/recaps/*.txt)
+          if [ ${#files[@]} -eq 0 ]; then echo "No RECAP files to publish."; exit 0; fi
+
+          mkdir -p "$RUNNER_TEMP/new"
+          for f in "${files[@]}"; do
+            name="$(basename "$f" .txt)"
+            {
+              echo "# $name"
+              echo
+              echo "- commit: $GITHUB_SHA ($GITHUB_REF_NAME)"
+              echo "- run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              echo "- time: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              echo
+              echo '```'
+              cat "$f"
+              echo '```'
+            } > "$RUNNER_TEMP/new/$name.md"
+          done
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin ci-results >/dev/null 2>&1; then
+            git switch ci-results
+          else
+            git switch --orphan ci-results
+            git rm -rf --quiet . || true
+            printf '%s\n' '# CI results' '' 'Written automatically by the CI workflows. Do not edit.' > README.md
+            git add README.md
+          fi
+
+          mkdir -p results
+          cp "$RUNNER_TEMP"/new/*.md results/
+          git add results
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git commit -m "ci: results for ${GITHUB_SHA::7} ($GITHUB_WORKFLOW)"
+
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:ci-results; then exit 0; fi
+            git pull --rebase origin ci-results || true
+            sleep $((attempt * 4))
+          done
+          echo "Could not publish the results."
+          exit 1
 
 # File: .github/workflows/server-tests.yml
 # End of file

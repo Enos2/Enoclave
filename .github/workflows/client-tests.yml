@@ -3,20 +3,26 @@
 # File    : .github/workflows/client-tests.yml
 # Purpose : Verifies the web app on GitHub whenever client, server or tool code
 #           is pushed (main or master), a pull request touches them, or on demand
-#           from the Actions tab ("Run workflow"). TWO JOBS run in parallel.
-#           "checks" (about 3 minutes): the file completeness and import check,
-#           the client unit tests, the app icons and the production build.
-#           "e2e" (up to an hour, usually 15-25 minutes): the BROWSER tests - real
-#           Chromium windows as different people against the real API and web
-#           app - once against the dev server and once against the PRODUCTION
-#           build, each with its own throw-away PostgreSQL 16 container, so they
-#           cannot disturb each other. SECURITY: no repository secrets are used;
-#           the database password exists only inside each job's private container
-#           and a fresh random JWT secret is generated per job; the token is
-#           read-only; one run per branch at a time (older runs are cancelled).
-#           RESULTS: each browser job writes its RECAP at the top of the run
-#           summary page (so it can be read without opening logs or downloading
-#           anything) and attaches screenshots and the full log as an artifact.
+#           from the Actions tab ("Run workflow"). THREE KINDS OF JOB. "checks"
+#           (about 3 minutes): the file completeness and import check, the client
+#           unit tests, the app icons and the production build; later steps still
+#           run after an earlier failure (as long as the dependencies installed),
+#           so one run shows every problem. "e2e" (up to an hour, usually 15-25
+#           minutes): the BROWSER tests - real Chromium windows as different
+#           people against the real API and web app - once against the dev server
+#           and once against the PRODUCTION build, each with its own throw-away
+#           PostgreSQL 16 container so they cannot disturb each other. "publish"
+#           (pushes and manual runs only, never pull requests): commits the RECAPs
+#           to the orphan branch "ci-results" (results/checks.md,
+#           results/e2e-dev-server.md, results/e2e-production-build.md) so they can
+#           be read without opening the Actions page. SECURITY: no repository
+#           secrets are used; the database password exists only inside each job's
+#           private container and a fresh random JWT secret is generated per job;
+#           only the publish job has write access (contents: write), it cannot fail
+#           the run, and pushes to ci-results never start a workflow; one run per
+#           branch at a time (older runs are cancelled). RESULTS are also written
+#           to the top of the run summary page, and screenshots and the full log are
+#           attached as artifacts.
 # =============================================================================
 name: Client and browser tests
 
@@ -48,6 +54,9 @@ jobs:
     name: Files, unit tests, production build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -58,23 +67,61 @@ jobs:
           cache-dependency-path: client/package-lock.json
 
       - name: Check that files are complete and every import resolves
-        run: node tools/check-files.mjs client server/src server/tests server/scripts docs tools .github README.md SECURITY.md
+        id: filecheck
+        run: node tools/check-files.mjs client server/src server/tests server/scripts docs tools .github README.md SECURITY.md 2>&1 | tee -a "$RUNNER_TEMP/checks.log"
 
       - name: Install the client dependencies
+        id: install
+        if: ${{ !cancelled() }}
         working-directory: client
         run: npm ci
 
       - name: Create the app icons
+        id: icons
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: client
         run: npm run icons
 
       - name: Unit tests
+        id: units
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: client
-        run: npm test
+        run: npm test 2>&1 | tee -a "$RUNNER_TEMP/checks.log"
 
       - name: Production build
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: client
-        run: npm run build
+        run: npm run build 2>&1 | tee -a "$RUNNER_TEMP/checks.log"
+
+      - name: Write the RECAP file
+        if: ${{ always() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/recap"
+          {
+            echo "File and import check: ${{ steps.filecheck.outcome }}"
+            echo "Install the client dependencies: ${{ steps.install.outcome }}"
+            echo "App icons: ${{ steps.icons.outcome }}"
+            echo "Unit tests: ${{ steps.units.outcome }}"
+            echo "Production build: ${{ steps.build.outcome }}"
+            echo
+            echo 'End of the output of the checks:'
+            sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/checks.log" 2>/dev/null | tail -n 200 || echo '(no output)'
+          } | head -c 60000 > "$RUNNER_TEMP/recap/checks.txt"
+          {
+            echo '### Files, unit tests, production build'
+            echo '```'
+            cat "$RUNNER_TEMP/recap/checks.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the RECAP for publishing
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: recap-checks
+          path: ${{ runner.temp }}/recap/checks.txt
+          if-no-files-found: ignore
 
   e2e:
     name: Browser tests (${{ matrix.label }})
@@ -120,38 +167,63 @@ jobs:
         run: echo "JWT_SECRET=$(openssl rand -hex 48)" >> "$GITHUB_ENV"
 
       - name: Install the server dependencies
+        id: install_server
         working-directory: server
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
       - name: Install the client dependencies
+        id: install_client
         run: npm ci
 
       - name: Install the browser
+        id: browser
         run: npx playwright install --with-deps chromium
 
       - name: Create the app icons
+        id: icons
         run: npm run icons
 
       - name: Run the browser tests
+        id: run
         run: npm run ${{ matrix.script }}
 
-      - name: Put the RECAP in the run summary
-        if: always()
+      - name: Write the RECAP file
+        if: ${{ always() }}
+        shell: bash
         run: |
+          mkdir -p "$RUNNER_TEMP/recap"
           {
-            echo '### Browser tests (${{ matrix.label }})'
-            echo '```'
+            echo "Install the server dependencies: ${{ steps.install_server.outcome }}"
+            echo "Install the client dependencies: ${{ steps.install_client.outcome }}"
+            echo "Install the browser: ${{ steps.browser.outcome }}"
+            echo "App icons: ${{ steps.icons.outcome }}"
+            echo "Run the browser tests (${{ matrix.label }}): ${{ steps.run.outcome }}"
+            echo
             if grep -q 'E2E RECAP' e2e/last-run.log 2>/dev/null; then
               sed -n '/E2E RECAP/,$p' e2e/last-run.log
             else
-              echo 'No RECAP was produced (open the step logs).'
+              echo 'No RECAP was produced. End of the log:'
+              tail -n 150 e2e/last-run.log 2>/dev/null || echo '(no log file)'
             fi
+          } | head -c 60000 > "$RUNNER_TEMP/recap/e2e-${{ matrix.label }}.txt"
+          {
+            echo '### Browser tests (${{ matrix.label }})'
+            echo '```'
+            cat "$RUNNER_TEMP/recap/e2e-${{ matrix.label }}.txt"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Upload the RECAP for publishing
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: recap-e2e-${{ matrix.label }}
+          path: ${{ runner.temp }}/recap/e2e-${{ matrix.label }}.txt
+          if-no-files-found: ignore
+
       - name: Attach screenshots and the full log
-        if: always()
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: e2e-${{ matrix.label }}
@@ -159,6 +231,79 @@ jobs:
             client/e2e/artifacts
             client/e2e/last-run.log
           if-no-files-found: ignore
+
+  publish:
+    name: Publish the RECAPs for review
+    needs: [checks, e2e]
+    if: ${{ always() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-ci-results
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download the RECAP files
+        uses: actions/download-artifact@v4
+        with:
+          pattern: recap-*
+          path: ${{ runner.temp }}/recaps
+          merge-multiple: true
+
+      - name: Publish them to the ci-results branch
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/recaps/*.txt)
+          if [ ${#files[@]} -eq 0 ]; then echo "No RECAP files to publish."; exit 0; fi
+
+          mkdir -p "$RUNNER_TEMP/new"
+          for f in "${files[@]}"; do
+            name="$(basename "$f" .txt)"
+            {
+              echo "# $name"
+              echo
+              echo "- commit: $GITHUB_SHA ($GITHUB_REF_NAME)"
+              echo "- run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              echo "- time: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              echo
+              echo '```'
+              cat "$f"
+              echo '```'
+            } > "$RUNNER_TEMP/new/$name.md"
+          done
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin ci-results >/dev/null 2>&1; then
+            git switch ci-results
+          else
+            git switch --orphan ci-results
+            git rm -rf --quiet . || true
+            printf '%s\n' '# CI results' '' 'Written automatically by the CI workflows. Do not edit.' > README.md
+            git add README.md
+          fi
+
+          mkdir -p results
+          cp "$RUNNER_TEMP"/new/*.md results/
+          git add results
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git commit -m "ci: results for ${GITHUB_SHA::7} ($GITHUB_WORKFLOW)"
+
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:ci-results; then exit 0; fi
+            git pull --rebase origin ci-results || true
+            sleep $((attempt * 4))
+          done
+          echo "Could not publish the results."
+          exit 1
 
 # File: .github/workflows/client-tests.yml
 # End of file
