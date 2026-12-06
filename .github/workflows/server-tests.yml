@@ -66,7 +66,7 @@ jobs:
       DATABASE_URL: postgresql://postgres:ci-only-password@127.0.0.1:5432/enoclave
       CLIENT_ORIGIN: http://localhost:5173
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
@@ -137,7 +137,7 @@ jobs:
       group: publish-ci-results
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
