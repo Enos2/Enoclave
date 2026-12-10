@@ -110,7 +110,7 @@ jobs:
 
       - name: Upload the RECAP for publishing
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: recap-server
           path: ${{ runner.temp }}/recap/server.txt
@@ -118,7 +118,7 @@ jobs:
 
       - name: Attach the full test log
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-log
           path: server/tests/last-run.log
