@@ -11,7 +11,10 @@
 //           Cancel throws it away. The microphone is released as soon as recording
 //           stops, and leaving the chat while recording cancels it. Errors
 //           (permission denied, unsupported browser, too large, blocked) go to the
-//           chat's error banner.
+//           chat's error banner. The "still mounted" flag is set to true every time
+//           the component's effect starts: React's development mode mounts, unmounts
+//           and mounts again, and a flag that stayed false after that simulated
+//           unmount made every recording hang on "recording" and never send.
 // =============================================================================
 import { useEffect, useRef, useState } from 'react';
 import { sendAttachment } from '../../actions/attachments.js';
@@ -27,13 +30,13 @@ export default function Voice({ ctx, disabled, onError, opts }) {
   const session = useRef(null);
   const alive = useRef(true);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
       finish(true);
-    },
-    []
-  );
+    };
+  }, []);
 
   function finish(cancel) {
     const s = session.current;

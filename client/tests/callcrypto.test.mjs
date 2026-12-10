@@ -5,8 +5,8 @@
 //           They prove the properties that protect call setup: an SDP packed by
 //           Alice is read by Bob and by nobody else (a third person, a wrong peer
 //           and tampered data get null); the packed form is "<iv>.<ciphertext>",
-//           so it fits the server's size rules (a 12 KB SDP stays under the
-//           20,000-character field, a candidate under 2,000); garbage such as a
+//           so it fits the server's size rules (a 10,000-character SDP stays under
+//           the 20,000-character field, a candidate under 2,000); garbage such as a
 //           missing dot, an extra dot or a non-string is rejected without an
 //           error; decrypted candidates are validated strictly (types, lengths,
 //           ranges) and only valid ones are accepted; SDP sanity checks refuse
@@ -52,9 +52,10 @@ test('packed data fits the server limits', async () => {
   await commitIdentity('alice', alice);
   const asBob = { id: 'bob', publicKey: bob.publicJwk };
 
-  const big = await packText(asBob, sdp(250));
-  assert.ok(sdp(250).length > 9000, 'the test SDP is realistically large');
-  assert.ok(big.length <= 20_000, `a ${sdp(250).length}-character SDP packs to ${big.length}`);
+  const description = sdp(300);
+  assert.ok(description.length > 9000 && description.length < 20_000, `the test SDP has ${description.length} characters`);
+  const big = await packText(asBob, description);
+  assert.ok(big.length <= 20_000, `a ${description.length}-character SDP packs to ${big.length}`);
 
   const candidate = JSON.stringify({ candidate: `candidate:1 1 udp 2122260223 192.168.1.2 54400 typ host ${'x'.repeat(100)}`, sdpMid: '0', sdpMLineIndex: 0, usernameFragment: 'abcd' });
   assert.ok((await packText(asBob, candidate)).length <= 2000);

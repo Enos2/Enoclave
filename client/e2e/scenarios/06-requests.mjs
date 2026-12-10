@@ -3,10 +3,12 @@
 // File    : client/e2e/scenarios/06-requests.mjs
 // Purpose : Message requests, in two real browsers. Bob sets "who can message me"
 //           to message requests; Carol, a stranger, writes to him; Bob does NOT see
-//           it in his normal chat list but under "Message requests"; opening it shows
-//           the banner (the person is not in his contacts); Bob accepts, the banner
-//           goes away, the chat moves to his normal list, and his reply reaches
-//           Carol.
+//           it in his normal chat list but under "Message requests". If that does not
+//           show within 10 seconds the step reloads Bob's page and says which part
+//           is broken: the server has the request but the live update did not reach
+//           Bob, or the server does not list a request at all. Opening it shows the
+//           banner (the person is not in his contacts); Bob accepts, the banner goes
+//           away, the chat moves to his normal list, and his reply reaches Carol.
 // =============================================================================
 export const name = 'requests';
 export const title = 'message requests from strangers';
@@ -30,7 +32,19 @@ export async function run(t) {
     await carol.bubble(hello).waitFor();
   });
   await t.step('Bob sees it under Message requests, not in his chat list', async () => {
-    await bob.page.getByRole('heading', { name: /Message requests/ }).waitFor();
+    const heading = bob.page.getByRole('heading', { name: /Message requests/ });
+    try {
+      await heading.waitFor({ timeout: 10_000 });
+    } catch {
+      await bob.page.reload();
+      await bob.waitReady();
+      const there = await heading.waitFor({ timeout: 10_000 }).then(() => true, () => false);
+      throw new Error(
+        there
+          ? 'the request exists on the server but the live update did not reach Bob'
+          : 'the server does not list a request for Bob (the message was delivered as a normal message?)'
+      );
+    }
     await bob.page.locator('.requests a.chat-item', { hasText: `@${carol.name}` }).waitFor();
     if (await bob.page.locator('nav[aria-label="Chats"] a.chat-item', { hasText: `@${carol.name}` }).count()) {
       throw new Error('the request also appears in the normal chat list');

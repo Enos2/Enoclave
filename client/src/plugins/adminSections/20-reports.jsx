@@ -9,8 +9,10 @@
 //           was reported and by whom, how many open reports exist against that
 //           person, the time and a flag. "Load more" fetches older ones (30 at a
 //           time). Opening a row shows the full report (components/ReportDetail.jsx)
-//           where the administrator decides; after any decision the list is
-//           refreshed. Errors from the server are shown in plain words.
+//           where the administrator decides. The list is reloaded after every
+//           decision, whenever the administrator comes BACK to it from a report
+//           (reports that arrived meanwhile must show up) and every 20 seconds while
+//           it is on screen. Errors from the server are shown in plain words.
 // =============================================================================
 import { useCallback, useEffect, useState } from 'react';
 import ReportDetail from '../../components/ReportDetail.jsx';
@@ -55,10 +57,23 @@ export default function Reports() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (selected) return undefined;
+    const timer = setInterval(() => load(), 20_000);
+    return () => clearInterval(timer);
+  }, [selected, load]);
+
   if (selected) {
     return (
       <Section title="Report">
-        <ReportDetail id={selected} onBack={() => setSelected(null)} onChanged={() => load()} />
+        <ReportDetail
+          id={selected}
+          onBack={() => {
+            setSelected(null);
+            load();
+          }}
+          onChanged={() => load()}
+        />
       </Section>
     );
   }

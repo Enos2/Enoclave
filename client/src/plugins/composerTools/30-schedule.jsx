@@ -12,6 +12,11 @@
 //           message box is cleared; pending messages can be reviewed and cancelled
 //           on the Scheduled page. If the recipient replaces their key before
 //           delivery, the message arrives but cannot be read - the popover says so.
+//           IMPORTANT: this popover lives INSIDE the message box's <form>, and HTML
+//           does not allow a form inside a form (browsers then submit the OUTER form
+//           natively and reload the page, losing the draft). So the popover is a
+//           plain group with button handlers, and Enter inside its field schedules
+//           instead of triggering the message box's own submit.
 // =============================================================================
 import { useState } from 'react';
 import { scheduleMessage } from '../../actions/scheduled.js';
@@ -30,8 +35,7 @@ export default function Schedule({ ctx, disabled, onError, text, clear, opts }) 
   const [note, setNote] = useState('');
   if (ctx?.kind !== 'direct') return null;
 
-  async function submit(e) {
-    e.preventDefault();
+  async function submit() {
     onError('');
     const body = asPlainText(text.trim());
     if (!body) {
@@ -62,6 +66,13 @@ export default function Schedule({ ctx, disabled, onError, text, clear, opts }) 
     }
   }
 
+  const onEnter = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submit();
+    }
+  };
+
   return (
     <span className="tool-wrap">
       <button type="button" className="ghost tool" disabled={disabled} onClick={() => setOpen((v) => !v)} title="Schedule this message" aria-label="Schedule this message" aria-expanded={open}>
@@ -69,15 +80,23 @@ export default function Schedule({ ctx, disabled, onError, text, clear, opts }) 
       </button>
       {note && <span className="muted small tool-note">{note}</span>}
       {open && (
-        <form className="tool-pop" onSubmit={submit}>
+        <div className="tool-pop" role="group" aria-label="Schedule this message">
           <strong>Send this message later</strong>
-          <input type="datetime-local" value={when} min={localInput(Date.now() + 60_000)} max={localInput(Date.now() + 29 * 86_400_000)} onChange={(e) => setWhen(e.target.value)} required />
+          <input
+            type="datetime-local"
+            value={when}
+            min={localInput(Date.now() + 60_000)}
+            max={localInput(Date.now() + 29 * 86_400_000)}
+            onChange={(e) => setWhen(e.target.value)}
+            onKeyDown={onEnter}
+            aria-label="Date and time"
+          />
           <p className="muted small">It is encrypted now and sent at that time, even if you are offline. If they replace their key before then, they will not be able to read it.</p>
           <div className="row">
-            <button type="submit" disabled={busy || !when}>{busy ? 'Scheduling…' : 'Schedule'}</button>
+            <button type="button" onClick={submit} disabled={busy || !when}>{busy ? 'Scheduling…' : 'Schedule'}</button>
             <button type="button" className="ghost" onClick={() => setOpen(false)}>Close</button>
           </div>
-        </form>
+        </div>
       )}
     </span>
   );

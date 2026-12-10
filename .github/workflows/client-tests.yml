@@ -6,23 +6,27 @@
 #           from the Actions tab ("Run workflow"). THREE KINDS OF JOB. "checks"
 #           (about 3 minutes): the file completeness and import check, the client
 #           unit tests, the app icons and the production build; later steps still
-#           run after an earlier failure (as long as the dependencies installed),
-#           so one run shows every problem. "e2e" (up to an hour, usually 15-25
-#           minutes): the BROWSER tests - real Chromium windows as different
-#           people against the real API and web app - once against the dev server
-#           and once against the PRODUCTION build, each with its own throw-away
-#           PostgreSQL 16 container so they cannot disturb each other. "publish"
-#           (pushes and manual runs only, never pull requests): commits the RECAPs
-#           to the orphan branch "ci-results" (results/checks.md,
-#           results/e2e-dev-server.md, results/e2e-production-build.md) so they can
-#           be read without opening the Actions page. SECURITY: no repository
-#           secrets are used; the database password exists only inside each job's
-#           private container and a fresh random JWT secret is generated per job;
-#           only the publish job has write access (contents: write), it cannot fail
-#           the run, and pushes to ci-results never start a workflow; one run per
-#           branch at a time (older runs are cancelled). RESULTS are also written
-#           to the top of the run summary page, and screenshots and the full log are
-#           attached as artifacts.
+#           run after an earlier failure (as long as the dependencies installed), so
+#           one run shows every problem. Its RECAP is written in SECTIONS - the full
+#           output of the file check, the unit-test totals with the details of every
+#           failing test, and the end of the build output - and is published as soon
+#           as this job ends ("publish-quick"), without waiting for the slow browser
+#           tests. "e2e" (up to an hour, usually 15-25 minutes): the BROWSER tests -
+#           real Chromium windows as different people against the real API and web
+#           app - once against the dev server and once against the PRODUCTION build,
+#           each with its own throw-away PostgreSQL 16 container so they cannot
+#           disturb each other. "publish" (pushes and manual runs only, never pull
+#           requests): commits all RECAPs to the orphan branch "ci-results"
+#           (results/checks.md, results/e2e-dev-server.md,
+#           results/e2e-production-build.md) so they can be read without opening the
+#           Actions page. SECURITY: no repository secrets are used; the database
+#           password exists only inside each job's private container and a fresh
+#           random JWT secret is generated per job; only the publish jobs have write
+#           access (contents: write), they cannot fail the run, and pushes to
+#           ci-results never start a workflow; one run per branch at a time (older
+#           runs are cancelled). RESULTS are also written to the top of the run
+#           summary page, and screenshots and the full log are attached as
+#           artifacts.
 # =============================================================================
 name: Client and browser tests
 
@@ -68,7 +72,7 @@ jobs:
 
       - name: Check that files are complete and every import resolves
         id: filecheck
-        run: node tools/check-files.mjs client server/src server/tests server/scripts docs tools .github README.md SECURITY.md 2>&1 | tee -a "$RUNNER_TEMP/checks.log"
+        run: node tools/check-files.mjs client server/src server/tests server/scripts docs tools .github README.md SECURITY.md 2>&1 | tee "$RUNNER_TEMP/filecheck.log"
 
       - name: Install the client dependencies
         id: install
@@ -86,18 +90,19 @@ jobs:
         id: units
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: client
-        run: npm test 2>&1 | tee -a "$RUNNER_TEMP/checks.log"
+        run: npm test 2>&1 | tee "$RUNNER_TEMP/units.log"
 
       - name: Production build
         id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: client
-        run: npm run build 2>&1 | tee -a "$RUNNER_TEMP/checks.log"
+        run: npm run build 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       - name: Write the RECAP file
         if: ${{ always() }}
         run: |
           mkdir -p "$RUNNER_TEMP/recap"
+          strip() { sed 's/\x1b\[[0-9;]*m//g'; }
           {
             echo "File and import check: ${{ steps.filecheck.outcome }}"
             echo "Install the client dependencies: ${{ steps.install.outcome }}"
@@ -105,8 +110,22 @@ jobs:
             echo "Unit tests: ${{ steps.units.outcome }}"
             echo "Production build: ${{ steps.build.outcome }}"
             echo
-            echo 'End of the output of the checks:'
-            sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/checks.log" 2>/dev/null | tail -n 200 || echo '(no output)'
+            echo '== File and import check (full output) =='
+            if [ -f "$RUNNER_TEMP/filecheck.log" ]; then strip < "$RUNNER_TEMP/filecheck.log" | head -n 120; else echo '(no output)'; fi
+            echo
+            echo '== Unit tests =='
+            if [ -f "$RUNNER_TEMP/units.log" ]; then
+              strip < "$RUNNER_TEMP/units.log" | grep -E '(tests|pass|fail) [0-9]+$' || true
+              if strip < "$RUNNER_TEMP/units.log" | grep -q 'failing tests:'; then
+                echo '-- failing tests --'
+                strip < "$RUNNER_TEMP/units.log" | sed -n '/failing tests:/,$p' | head -n 100
+              fi
+            else
+              echo '(the tests did not run)'
+            fi
+            echo
+            echo '== Production build (end of output) =='
+            if [ -f "$RUNNER_TEMP/build.log" ]; then strip < "$RUNNER_TEMP/build.log" | tail -n 25; else echo '(the build did not run)'; fi
           } | head -c 60000 > "$RUNNER_TEMP/recap/checks.txt"
           {
             echo '### Files, unit tests, production build'
@@ -232,6 +251,80 @@ jobs:
             client/e2e/last-run.log
           if-no-files-found: ignore
 
+  publish-quick:
+    name: Publish the quick RECAP
+    needs: [checks]
+    if: ${{ always() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-ci-results
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download the RECAP file
+        uses: actions/download-artifact@v4
+        with:
+          pattern: recap-checks
+          path: ${{ runner.temp }}/recaps
+          merge-multiple: true
+
+      - name: Publish it to the ci-results branch
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/recaps/*.txt)
+          if [ ${#files[@]} -eq 0 ]; then echo "No RECAP files to publish."; exit 0; fi
+
+          mkdir -p "$RUNNER_TEMP/new"
+          for f in "${files[@]}"; do
+            name="$(basename "$f" .txt)"
+            {
+              echo "# $name"
+              echo
+              echo "- commit: $GITHUB_SHA ($GITHUB_REF_NAME)"
+              echo "- run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              echo "- time: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              echo
+              echo '```'
+              cat "$f"
+              echo '```'
+            } > "$RUNNER_TEMP/new/$name.md"
+          done
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin ci-results >/dev/null 2>&1; then
+            git fetch origin ci-results
+            git switch ci-results
+          else
+            git switch --orphan ci-results
+            git rm -rf --quiet . || true
+            printf '%s\n' '# CI results' '' 'Written automatically by the CI workflows. Do not edit.' > README.md
+            git add README.md
+          fi
+
+          mkdir -p results
+          cp "$RUNNER_TEMP"/new/*.md results/
+          git add results
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git commit -m "ci: results for ${GITHUB_SHA::7} ($GITHUB_WORKFLOW, checks)"
+
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:ci-results; then exit 0; fi
+            git pull --rebase origin ci-results || true
+            sleep $((attempt * 4))
+          done
+          echo "Could not publish the results."
+          exit 1
+
   publish:
     name: Publish the RECAPs for review
     needs: [checks, e2e]
@@ -283,6 +376,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           if git ls-remote --exit-code --heads origin ci-results >/dev/null 2>&1; then
+            git fetch origin ci-results
             git switch ci-results
           else
             git switch --orphan ci-results

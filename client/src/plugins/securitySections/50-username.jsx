@@ -10,7 +10,11 @@
 //           they next load it. A name someone else has gives "not available". The
 //           page warns that the OLD name becomes free for anyone straight away,
 //           so people should trust safety numbers and verified contacts, not
-//           names. On success the name in the app is updated at once.
+//           names. On success the name in the app is updated at once and the
+//           confirmation STAYS visible: it is drawn outside the form, because right
+//           after a change the form is replaced by the "you can change it again on"
+//           note (the 30-day wait has just started) and would take the message
+//           with it. Errors are also drawn outside the form.
 // =============================================================================
 import { useEffect, useState } from 'react';
 import Section from '../../components/Section.jsx';
@@ -50,9 +54,13 @@ export default function Username() {
       setName('');
       await load();
     } catch (err) {
-      setError(err.status === 409 && err.data?.nextChangeAt
-        ? `You can change it again on ${new Date(err.data.nextChangeAt).toLocaleDateString()}.`
-        : err.status === 409 ? 'That username is not available.' : describeError(err));
+      setError(
+        err.status === 409 && err.data?.nextChangeAt
+          ? `You can change it again on ${new Date(err.data.nextChangeAt).toLocaleDateString()}.`
+          : err.status === 409
+            ? 'That username is not available.'
+            : describeError(err)
+      );
     } finally {
       setPassword('');
       setBusy(false);
@@ -65,6 +73,8 @@ export default function Username() {
   return (
     <Section title="Username">
       <p>Current username: <strong>@{profile.username}</strong></p>
+      {done && <p className="ok-note" role="status">{done}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       {!profile.canChangeUsername ? (
         <p className="muted">You can change it again on {new Date(profile.nextChangeAt).toLocaleDateString()} (once every 30 days).</p>
       ) : (
@@ -78,12 +88,9 @@ export default function Username() {
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" maxLength={72} required disabled={busy} />
           </label>
           <p className="muted small">Your old username becomes available to anyone immediately. Rely on safety numbers and verified contacts, not on names.</p>
-          {error && <p className="error" role="alert">{error}</p>}
-          {done && <p className="ok-note" role="status">{done}</p>}
           <button type="submit" disabled={busy || !name.trim() || !password}>Change username</button>
         </form>
       )}
-      {!profile.canChangeUsername && error && <p className="error">{error}</p>}
     </Section>
   );
 }

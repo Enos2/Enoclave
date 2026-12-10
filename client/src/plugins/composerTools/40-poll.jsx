@@ -11,7 +11,12 @@
 //           everyone through the live event and in the polls panel under the chat
 //           header. Errors (group still loading, no group key yet, too long, an
 //           announcement-only group where only admins may create polls) go to the
-//           chat's error banner.
+//           chat's error banner. IMPORTANT: this popover lives INSIDE the message
+//           box's <form>, and HTML does not allow a form inside a form (browsers
+//           then submit the OUTER form natively and reload the page, losing the
+//           poll). So the popover is a plain group with button handlers, and Enter
+//           inside its fields creates the poll instead of triggering the message
+//           box's own submit.
 // =============================================================================
 import { useState } from 'react';
 import { createPoll } from '../../actions/polls.js';
@@ -27,8 +32,7 @@ export default function PollTool({ ctx, disabled, onError }) {
   const [busy, setBusy] = useState(false);
   if (ctx?.kind !== 'group') return null;
 
-  async function submit(e) {
-    e.preventDefault();
+  async function submit() {
     onError('');
     const q = question.trim();
     const opts = options.map((o) => o.trim()).filter(Boolean);
@@ -59,6 +63,12 @@ export default function PollTool({ ctx, disabled, onError }) {
     }
   }
 
+  const onEnter = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submit();
+    }
+  };
   const setOption = (i, v) => setOptions(options.map((o, n) => (n === i ? v : o)));
 
   return (
@@ -67,12 +77,12 @@ export default function PollTool({ ctx, disabled, onError }) {
         📊
       </button>
       {open && (
-        <form className="tool-pop wide" onSubmit={submit}>
+        <div className="tool-pop wide" role="group" aria-label="New poll">
           <strong>New poll</strong>
-          <input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={300} placeholder="Question" aria-label="Question" required />
+          <input value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={onEnter} maxLength={300} placeholder="Question" aria-label="Question" />
           {options.map((o, i) => (
             <div key={i} className="row">
-              <input value={o} onChange={(e) => setOption(i, e.target.value)} maxLength={100} placeholder={`Option ${i + 1}`} aria-label={`Option ${i + 1}`} />
+              <input value={o} onChange={(e) => setOption(i, e.target.value)} onKeyDown={onEnter} maxLength={100} placeholder={`Option ${i + 1}`} aria-label={`Option ${i + 1}`} />
               {options.length > 2 && (
                 <button type="button" className="ghost tiny" onClick={() => setOptions(options.filter((_, n) => n !== i))} aria-label={`Remove option ${i + 1}`}>✕</button>
               )}
@@ -89,10 +99,10 @@ export default function PollTool({ ctx, disabled, onError }) {
             {CLOSES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
           </select>
           <div className="row">
-            <button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create poll'}</button>
+            <button type="button" onClick={submit} disabled={busy}>{busy ? 'Creating…' : 'Create poll'}</button>
             <button type="button" className="ghost" onClick={() => setOpen(false)}>Close</button>
           </div>
-        </form>
+        </div>
       )}
     </span>
   );

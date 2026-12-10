@@ -7,17 +7,25 @@
 //           performs, written the way a person would find things: by visible text,
 //           accessible names and labels. createUser(browser, label, tag, options)
 //           builds one (microphone and camera permission granted, downloads
-//           allowed, confirmation dialogs accepted, generous default timeouts) and
-//           records what went wrong in the page - console errors and warnings,
-//           uncaught page errors, failed requests and HTTP error answers (the
-//           expected 401 of the login check is ignored) - so a failing test can
-//           show it. Actions: register, login, logout, waitReady (the app shows the
-//           user and the connection is online), startChatWith (search + open),
-//           openChat, openGroup, send, bubble and msg (find a message by its text),
-//           menuAction (open a message's menu and choose an entry), go (a menu
-//           link), section (a titled card on the Security page).
+//           allowed, confirmation dialogs accepted, generous default timeouts, and
+//           an init script that switches on the app's debugging window - see
+//           src/events/e2e.js) and records what went wrong in the page - console
+//           errors and warnings, uncaught page errors, failed requests and HTTP
+//           error answers (the expected 401 of the login check is ignored) - so a
+//           failing test can show it. DIAGNOSIS HELPERS for failure reports:
+//           probe(path) asks the API as this person and returns "status + start of
+//           the answer"; snapshot() returns a short summary of what the app itself
+//           holds (conversations, message counts, requests, groups, polls, call
+//           state) and which realtime events this browser has received. Actions:
+//           register, login, logout, waitReady (the app shows the user and the
+//           connection is online), startChatWith (search + open), openChat,
+//           openGroup, send, bubble and msg (find a message by its text),
+//           menuAction (open a message's menu and choose an entry), go (a menu link),
+//           section (a titled card on the Security page).
 // =============================================================================
-import { APP, PASSWORD, uniqueName } from './util.mjs';
+import { APP, PASSWORD, excerpt, uniqueName } from './util.mjs';
+
+const API = 'http://localhost:5000';
 
 export class User {
   constructor({ label, name, context, page }) {
@@ -32,6 +40,43 @@ export class User {
   note(kind, text) {
     this.diag.push(`${kind}: ${text}`);
     if (this.diag.length > 60) this.diag.shift();
+  }
+
+  async probe(path) {
+    try {
+      const res = await this.context.request.get(`${API}${path}`, { headers: { Origin: APP } });
+      return `${res.status()} ${excerpt(await res.text(), 220)}`;
+    } catch (err) {
+      return `failed: ${excerpt(err.message, 120)}`;
+    }
+  }
+
+  async snapshot() {
+    try {
+      const data = await this.page.evaluate(() => {
+        const hook = window.__enoclave;
+        if (!hook) return null;
+        const s = hook.getState();
+        const sizes = (o) => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k.slice(0, 8), v.length]));
+        return {
+          phase: s.phase,
+          me: s.me?.username,
+          connection: s.connection,
+          chat: s.direct?.active?.slice(0, 8),
+          conversations: (s.direct?.conversations ?? []).map((c) => c.username),
+          messages: sizes(s.direct?.messages),
+          reactions: Object.keys(s.reactions?.byMessage ?? {}).length,
+          requests: (s.requests?.list ?? []).map((r) => r.username),
+          groups: (s.groups?.list ?? []).map((g) => g.name),
+          polls: sizes(s.polls?.byGroup),
+          call: s.call?.phase,
+          eventsSeen: hook.seen,
+        };
+      });
+      return data ? excerpt(JSON.stringify(data), 700) : '';
+    } catch {
+      return '';
+    }
   }
 
   async waitReady() {
@@ -124,6 +169,9 @@ export async function createUser(browser, label, tag, { name } = {}) {
   });
   context.setDefaultTimeout(20_000);
   context.setDefaultNavigationTimeout(30_000);
+  await context.addInitScript(() => {
+    window.__ENOCLAVE_E2E__ = true;
+  });
   const page = await context.newPage();
   const user = new User({ label, name: name ?? uniqueName(label, tag), context, page });
 

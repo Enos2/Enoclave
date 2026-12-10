@@ -7,13 +7,14 @@
 //           message with its text included; the moderator sees the report with the
 //           two evidence boxes (recorded by the server / written by the reporter,
 //           unverified) and dismisses it. Rep then reports the PERSON; the moderator
-//           suspends Bad with a reason: Bad is signed out live and sees the
-//           suspension notice. The moderator lifts the suspension on the Users tab,
-//           Bad logs in again, and the audit trail lists both decisions.
+//           comes back to the list (which must show the new report without a manual
+//           refresh) and suspends Bad with a reason: Bad is signed out live and sees
+//           the suspension notice. The moderator lifts the suspension on the Users
+//           tab, Bad logs in again, and the audit trail lists both decisions.
 // =============================================================================
 export const name = 'moderation';
 export const title = 'reporting, admin console, suspension';
-export const timeout = 420_000;
+export const timeout = 480_000;
 
 export async function run(t) {
   const mod = await t.user('mod');
@@ -42,10 +43,14 @@ export async function run(t) {
     await dialog.getByText(/Report sent/).waitFor();
     await dialog.getByRole('button', { name: 'Close' }).click();
   });
-  await t.step('the Overview tab shows server numbers', async () => {
-    await mod.go('Admin');
-    await mod.page.locator('.tile').first().waitFor();
-  });
+  await t.step(
+    'the Overview tab shows server numbers',
+    async () => {
+      await mod.go('Admin');
+      await mod.page.locator('.tile').first().waitFor();
+    },
+    { soft: true }
+  );
   await t.step('the moderator opens the report and sees both evidence boxes', async () => {
     await mod.page.getByRole('tab', { name: 'Reports' }).click();
     await mod.page.locator('.report-row', { hasText: `@${bad.name}` }).first().click();

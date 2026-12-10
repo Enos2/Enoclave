@@ -6,25 +6,33 @@
 //           OPTIONAL environment variables VAPID_PUBLIC_KEY (87 characters),
 //           VAPID_PRIVATE_KEY (43) and VAPID_SUBJECT (mailto: or https://).
 //           Create them with "npm run vapid -- mailto:you@example.com". Without
-//           them, or without the web-push package, push is simply OFF and the
-//           reason is logged; malformed settings also turn it off. In TEST_MODE
-//           (never allowed in production) throw-away keys are generated so the
-//           tests need no configuration. getPushConfig() resolves once and caches
-//           { enabled, publicKey, webpush }. ENDPOINT SAFETY: the server will
-//           send HTTP requests to whatever address a client registers, so
-//           registering an arbitrary address would let an attacker make the
-//           server call internal services (SSRF). isAllowedEndpoint therefore
-//           accepts only https addresses without credentials, on the default
-//           port, with a path, whose host belongs to a known browser push service
-//           (fcm.googleapis.com, updates.push.services.mozilla.com,
-//           web.push.apple.com and *.push.apple.com, *.notify.windows.com) -
-//           matched on the WHOLE host name, so look-alikes such as
-//           fcm.googleapis.com.evil.example are refused. Operators can add hosts
-//           (exact or "*.suffix") with PUSH_ALLOWED_HOSTS; malformed entries are
-//           ignored.
+//           them push is simply OFF and the reason is logged; malformed settings
+//           also turn it off. In TEST_MODE (never allowed in production)
+//           throw-away keys are generated and the web-push package is not needed at
+//           all, because nothing is really sent. getPushConfig() resolves once to
+//           { enabled, publicKey, privateKey, subject } and NEVER rejects: any
+//           unexpected error becomes "push is off" plus a log line (a rejected,
+//           cached promise once turned every push route into a 500).
+//           loadWebPush() loads the web-push package lazily, accepting both the
+//           old CommonJS shape (module.exports = the library) and the newer ES
+//           module shape (named exports): it looks for the object that has a
+//           sendNotification function, and logs the exports it did find if none
+//           does. In production, push is only switched on when that library is
+//           usable. ENDPOINT SAFETY: the server will send HTTP requests to
+//           whatever address a client registers, so registering an arbitrary
+//           address would let an attacker make the server call internal services
+//           (SSRF). isAllowedEndpoint therefore accepts only https addresses
+//           without credentials, on the default port, with a path, whose host
+//           belongs to a known browser push service (fcm.googleapis.com,
+//           updates.push.services.mozilla.com, web.push.apple.com and
+//           *.push.apple.com, *.notify.windows.com) - matched on the WHOLE host
+//           name, so look-alikes such as fcm.googleapis.com.evil.example are
+//           refused. Operators can add hosts (exact or "*.suffix") with
+//           PUSH_ALLOWED_HOSTS; malformed entries are ignored.
 // =============================================================================
 import { env } from '../config/env.js';
 import { logger } from './logger.js';
+import { generateVapidKeys, isVapidPrivateKey, isVapidPublicKey, isVapidSubject } from './vapid.js';
 
 const DEFAULT_HOSTS = [
   'fcm.googleapis.com',
@@ -61,38 +69,61 @@ export function isAllowedEndpoint(raw, patterns = allowedHosts()) {
   return hostAllowed(url.hostname.toLowerCase(), patterns);
 }
 
+let webpushPromise = null;
+
+export function loadWebPush() {
+  if (!webpushPromise) {
+    webpushPromise = (async () => {
+      try {
+        const mod = await import('web-push');
+        const lib = [mod.default, mod].find((candidate) => candidate && typeof candidate.sendNotification === 'function');
+        if (!lib) {
+          logger.error('the web-push package has an unexpected shape', { exports: Object.keys(mod) });
+          return null;
+        }
+        return lib;
+      } catch (err) {
+        logger.warn('the web-push package could not be loaded (run: npm install web-push)', { err });
+        return null;
+      }
+    })();
+  }
+  return webpushPromise;
+}
+
 let cached = null;
 
 async function build() {
-  let webpush;
-  try {
-    webpush = (await import('web-push')).default;
-  } catch {
-    logger.warn('push notifications are off: the web-push package is not installed (run: npm install web-push)');
-    return { enabled: false };
-  }
-
   let publicKey = process.env.VAPID_PUBLIC_KEY?.trim();
   let privateKey = process.env.VAPID_PRIVATE_KEY?.trim();
   let subject = process.env.VAPID_SUBJECT?.trim();
+
   if (!publicKey && !privateKey && env.testMode) {
-    ({ publicKey, privateKey } = webpush.generateVAPIDKeys());
+    ({ publicKey, privateKey } = generateVapidKeys());
     subject = 'mailto:tests@example.invalid';
   }
   if (!publicKey || !privateKey || !subject) {
     logger.info('push notifications are off (VAPID keys are not configured; see docs/HOSTING.md)');
     return { enabled: false };
   }
-  if (!/^[A-Za-z0-9_-]{87}$/.test(publicKey) || !/^[A-Za-z0-9_-]{43}$/.test(privateKey) || !/^(mailto:|https:\/\/)/.test(subject)) {
+  if (!isVapidPublicKey(publicKey) || !isVapidPrivateKey(privateKey) || !isVapidSubject(subject)) {
     logger.warn('push notifications are off: the VAPID settings are malformed');
     return { enabled: false };
   }
-  webpush.setVapidDetails(subject, publicKey, privateKey);
-  return { enabled: true, publicKey, webpush };
+  if (!env.testMode && !(await loadWebPush())) {
+    logger.warn('push notifications are off: the web-push package is not usable');
+    return { enabled: false };
+  }
+  return { enabled: true, publicKey, privateKey, subject };
 }
 
 export function getPushConfig() {
-  if (!cached) cached = build();
+  if (!cached) {
+    cached = build().catch((err) => {
+      logger.error('push configuration failed', { err });
+      return { enabled: false };
+    });
+  }
   return cached;
 }
 

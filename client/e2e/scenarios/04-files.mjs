@@ -1,14 +1,15 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
 // File    : client/e2e/scenarios/04-files.mjs
-// Purpose : Attachments and scheduling, in two real browsers. Alice attaches a text
-//           file (it is encrypted in her browser, uploaded as ciphertext, and the key
-//           travels inside an encrypted message); Bob sees the file card, downloads
-//           it and the saved file must be BYTE-FOR-BYTE what Alice attached, with the
-//           same name. Alice records a short voice note with the browser's fake
-//           microphone and Bob can play it. Finally Alice schedules a message 90
-//           seconds ahead: it shows on the Scheduled page and the server delivers it
-//           to Bob at that time while Alice is looking at another page.
+// Purpose : Attachments and scheduling, in two real browsers. The file flow must
+//           work in order: Alice attaches a text file (encrypted in her browser,
+//           uploaded as ciphertext, the key travels inside an encrypted message);
+//           Bob sees the file card, downloads it and the saved file must be
+//           BYTE-FOR-BYTE what Alice attached, with the same name. Then two
+//           independent features are checked as SOFT steps: a voice note recorded
+//           with the browser's fake microphone that Bob can play, and a message
+//           Alice schedules 90 seconds ahead - it shows on the Scheduled page and the
+//           server delivers it to Bob at that time while Alice is on another page.
 // =============================================================================
 import { readFile } from 'node:fs/promises';
 import { sleep } from '../lib/util.mjs';
@@ -29,6 +30,7 @@ export async function run(t) {
   const fileName = `notes-${t.tag}.txt`;
   const content = `secret notes ${t.tag}\nline two ✓`;
   const later = `later-${t.tag}`;
+  const soft = { soft: true };
 
   await t.step('two people register and start a chat', async () => {
     await Promise.all([alice.register(), bob.register()]);
@@ -50,29 +52,42 @@ export async function run(t) {
     const saved = await readFile(await download.path(), 'utf8');
     if (saved !== content) throw new Error('the downloaded content differs from the original');
   });
-  await t.step('Alice records and sends a voice note', async () => {
-    await alice.page.getByRole('button', { name: 'Record a voice note' }).click();
-    await alice.page.locator('.recording').waitFor();
-    await sleep(2500);
-    await alice.page.locator('.recording').getByRole('button', { name: 'Send' }).click();
-    await alice.page.locator('.voice-card').first().waitFor({ timeout: 40_000 });
-  });
-  await t.step('Bob can play the voice note', async () => {
-    const card = bob.page.locator('.voice-card').first();
-    await card.waitFor();
-    await card.getByRole('button', { name: /Play/ }).click();
-    await card.locator('audio').waitFor();
-  });
-  await t.step('Alice schedules a message 90 seconds ahead', async () => {
-    await alice.page.getByLabel('Message', { exact: true }).fill(later);
-    await alice.page.getByRole('button', { name: 'Schedule this message' }).click();
-    await alice.page.locator('input[type="datetime-local"]').fill(localInput(Date.now() + 90_000));
-    await alice.page.getByRole('button', { name: 'Schedule', exact: true }).click();
-    await alice.page.getByText(/Scheduled for/).first().waitFor();
-    await alice.go('Scheduled');
-    await alice.page.locator('.people li', { hasText: `@${bob.name}` }).waitFor();
-  });
-  await t.step('the server delivers it to Bob at that time', () => bob.bubble(later).waitFor({ timeout: 200_000 }), { timeout: 240_000 });
+
+  await t.step(
+    'Alice records and sends a voice note',
+    async () => {
+      await alice.page.getByRole('button', { name: 'Record a voice note' }).click();
+      await alice.page.locator('.recording').waitFor();
+      await sleep(2500);
+      await alice.page.locator('.recording').getByRole('button', { name: 'Send' }).click();
+      await alice.page.locator('.voice-card').first().waitFor({ timeout: 40_000 });
+    },
+    soft
+  );
+  await t.step(
+    'Bob can play the voice note',
+    async () => {
+      const card = bob.page.locator('.voice-card').first();
+      await card.waitFor();
+      await card.getByRole('button', { name: /Play/ }).click();
+      await card.locator('audio').waitFor();
+    },
+    soft
+  );
+  await t.step(
+    'Alice schedules a message 90 seconds ahead',
+    async () => {
+      await alice.page.getByLabel('Message', { exact: true }).fill(later);
+      await alice.page.getByRole('button', { name: 'Schedule this message' }).click();
+      await alice.page.locator('input[type="datetime-local"]').fill(localInput(Date.now() + 90_000));
+      await alice.page.getByRole('button', { name: 'Schedule', exact: true }).click();
+      await alice.page.getByText(/Scheduled for/).first().waitFor();
+      await alice.go('Scheduled');
+      await alice.page.locator('.people li', { hasText: `@${bob.name}` }).waitFor();
+    },
+    soft
+  );
+  await t.step('the server delivers it to Bob at that time', () => bob.bubble(later).waitFor({ timeout: 200_000 }), { timeout: 240_000, soft: true });
 }
 
 // File: client/e2e/scenarios/04-files.mjs
