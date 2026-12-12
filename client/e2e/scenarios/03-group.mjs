@@ -10,9 +10,12 @@
 //           Bob receives it live (on a miss the step reloads Bob and says whether
 //           the poll is on the server and only the live update is missing); Bob
 //           votes and the live count updates for both; announcement-only locks
-//           Carol's message box and can be switched off again. Finally Alice removes
-//           Bob: the group is re-keyed by an admin's browser, a message sent
-//           afterwards reaches Carol, and Bob's group is gone.
+//           Carol's message box and can be switched off again (the checkbox is
+//           CLICKED, not "checked": it only changes after the server has answered,
+//           and a "check" would wrongly fail because the box does not flip
+//           instantly). Finally Alice removes Bob: the group is re-keyed by an
+//           admin's browser, a message sent afterwards reaches Carol, and Bob's
+//           group is gone.
 // =============================================================================
 import { until } from '../lib/util.mjs';
 
@@ -103,11 +106,11 @@ export async function run(t) {
   await t.step(
     "announcement-only locks Carol's message box and can be turned off again",
     async () => {
-      await alice.page.getByLabel('Announcement-only').check();
+      await alice.page.getByLabel('Announcement-only').click();
       await carol.page.getByText('Only admins can post in this group.').first().waitFor();
       const box = carol.page.getByLabel('Message', { exact: true });
       await until(() => box.isDisabled(), { timeout: 20_000, message: "Carol's message box to be disabled" });
-      await alice.page.getByLabel('Announcement-only').uncheck();
+      await alice.page.getByLabel('Announcement-only').click();
       await until(async () => !(await box.isDisabled()), { timeout: 20_000, message: "Carol's message box to be enabled again" });
     },
     soft

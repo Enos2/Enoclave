@@ -8,15 +8,19 @@
 //           BYTE-FOR-BYTE what Alice attached, with the same name. Then two
 //           independent features are checked as SOFT steps: a voice note recorded
 //           with the browser's fake microphone that Bob can play, and a message
-//           Alice schedules 90 seconds ahead - it shows on the Scheduled page and the
-//           server delivers it to Bob at that time while Alice is on another page.
+//           Alice schedules 150 seconds ahead (the date field has MINUTE precision
+//           and rounds down, and the app requires at least a minute, so 90 seconds
+//           would fail at random) - it shows on the Scheduled page and the server
+//           delivers it to Bob at that time while Alice is on another page. The
+//           delivery step fails immediately, instead of waiting for minutes, when
+//           the scheduling step did not succeed.
 // =============================================================================
 import { readFile } from 'node:fs/promises';
 import { sleep } from '../lib/util.mjs';
 
 export const name = 'files';
 export const title = 'encrypted files, voice notes and scheduled messages';
-export const timeout = 480_000;
+export const timeout = 540_000;
 
 const pad = (n) => String(n).padStart(2, '0');
 const localInput = (ms) => {
@@ -31,6 +35,7 @@ export async function run(t) {
   const content = `secret notes ${t.tag}\nline two ✓`;
   const later = `later-${t.tag}`;
   const soft = { soft: true };
+  let scheduled = false;
 
   await t.step('two people register and start a chat', async () => {
     await Promise.all([alice.register(), bob.register()]);
@@ -75,19 +80,27 @@ export async function run(t) {
     soft
   );
   await t.step(
-    'Alice schedules a message 90 seconds ahead',
+    'Alice schedules a message 150 seconds ahead',
     async () => {
       await alice.page.getByLabel('Message', { exact: true }).fill(later);
       await alice.page.getByRole('button', { name: 'Schedule this message' }).click();
-      await alice.page.locator('input[type="datetime-local"]').fill(localInput(Date.now() + 90_000));
+      await alice.page.locator('input[type="datetime-local"]').fill(localInput(Date.now() + 150_000));
       await alice.page.getByRole('button', { name: 'Schedule', exact: true }).click();
       await alice.page.getByText(/Scheduled for/).first().waitFor();
       await alice.go('Scheduled');
       await alice.page.locator('.people li', { hasText: `@${bob.name}` }).waitFor();
+      scheduled = true;
     },
     soft
   );
-  await t.step('the server delivers it to Bob at that time', () => bob.bubble(later).waitFor({ timeout: 200_000 }), { timeout: 240_000, soft: true });
+  await t.step(
+    'the server delivers it to Bob at that time',
+    async () => {
+      if (!scheduled) throw new Error('nothing was scheduled (see the failure above)');
+      await bob.bubble(later).waitFor({ timeout: 240_000 });
+    },
+    { timeout: 300_000, soft: true }
+  );
 }
 
 // File: client/e2e/scenarios/04-files.mjs
