@@ -1,0 +1,25 @@
+/* =============================================================================
+Project : Enoclave - private, end-to-end encrypted web chat
+File    : client/src/styles/80-chat-options.css
+Purpose : Styles for chat options (the ⚙ row and its panel), the archived list in
+          the sidebar, muted badges, the reply bar above the message box and the
+          quoted block inside a reply. Loaded automatically by lib/slots.js.
+============================================================================== */
+.chat-options { border-bottom: 1px solid var(--line); background: var(--panel); padding: 4px 14px; }
+.options-body { display: grid; gap: 8px; padding: 8px 0 10px; }
+.opt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.opt-row select { width: auto; max-width: 60%; }
+
+details.archived { border-top: 1px solid var(--line); margin-top: 6px; padding: 4px 6px; }
+details.archived summary { cursor: pointer; padding: 6px 10px; color: var(--muted); font-weight: 600; font-size: 13px; }
+.muted-badge { background: var(--line); color: var(--muted); }
+
+.composer .reply-bar { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; background: var(--bg); border-left: 3px solid var(--accent); border-radius: 8px; padding: 6px 10px; }
+.reply-bar .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.quote { margin: 0 0 4px; padding: 4px 8px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 6px; display: grid; gap: 1px; font-size: 12.5px; }
+.quote span { color: var(--muted); overflow-wrap: anywhere; }
+.reply-body { display: grid; }
+
+/* File: client/src/styles/80-chat-options.css */
+/* End of file */

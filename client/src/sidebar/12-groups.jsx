@@ -1,21 +1,43 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
 // File    : client/src/sidebar/12-groups.jsx
-// Purpose : The "Groups" section of the sidebar: a header with a ＋ link to
-//           create a group, and the user's groups as plain links to
-//           "#/group/<id>". Each row shows the group's initials, name, a 🔑 when
-//           the group is waiting for a new encryption key, and a badge with the
-//           messages that arrived since the page loaded while the group was not
-//           open. The open group is highlighted.
+// Purpose : The "Groups" section of the sidebar: a header with a ＋ link to create a
+//           group, and the user's groups as plain links to "#/group/<id>". PINNED
+//           groups come first (📌); ARCHIVED groups are gathered under a collapsible
+//           "Archived (n)" heading inside this section. Each row shows the group's
+//           initials, name, 🔕 when muted, a 🔑 when the group is waiting for a new
+//           encryption key, and a badge with the messages that arrived since the
+//           page loaded while the group was not open (grey when muted). The open group
+//           is highlighted.
 // =============================================================================
+import '../actions/chatprefs.js';
 import Avatar from '../components/Avatar.jsx';
+import { isMuted, prefKey, splitChats } from '../lib/chatprefs.js';
 import { usePath } from '../lib/router.js';
 import { useStore } from '../lib/store.js';
+
+function Row({ group, path, unread, pref }) {
+  const muted = isMuted(pref);
+  return (
+    <a href={`#/group/${group.id}`} className={`chat-item${path === `/group/${group.id}` ? ' active' : ''}`}>
+      <Avatar name={group.name} />
+      <span className="grow">{group.name}</span>
+      {pref?.pinned && <span title="Pinned" aria-label="Pinned">📌</span>}
+      {muted && <span title="Muted" aria-label="Muted">🔕</span>}
+      {group.needsRekey && <span title="Waiting for a new encryption key">🔑</span>}
+      {unread > 0 && <span className={`badge${muted ? ' muted-badge' : ''}`}>{unread}</span>}
+    </a>
+  );
+}
 
 export default function Groups() {
   const list = useStore((s) => s.groups.list);
   const unread = useStore((s) => s.groups.unread);
+  const prefs = useStore((s) => s.chatprefs.byKey);
   const path = usePath();
+
+  const { active, archived } = splitChats(list, prefs, 'group');
+  const row = (g) => <Row key={g.id} group={g} path={path} unread={unread[g.id] ?? 0} pref={prefs[prefKey('group', g.id)]} />;
 
   return (
     <section className="groups" aria-label="Groups">
@@ -26,16 +48,15 @@ export default function Groups() {
       {list.length === 0 ? (
         <p className="muted small groups-empty">No groups yet.</p>
       ) : (
-        <nav className="chats">
-          {list.map((g) => (
-            <a key={g.id} href={`#/group/${g.id}`} className={`chat-item${path === `/group/${g.id}` ? ' active' : ''}`}>
-              <Avatar name={g.name} />
-              <span className="grow">{g.name}</span>
-              {g.needsRekey && <span title="Waiting for a new encryption key">🔑</span>}
-              {unread[g.id] > 0 && <span className="badge">{unread[g.id]}</span>}
-            </a>
-          ))}
-        </nav>
+        <>
+          <nav className="chats">{active.map(row)}</nav>
+          {archived.length > 0 && (
+            <details className="archived">
+              <summary>Archived ({archived.length})</summary>
+              <nav className="chats" aria-label="Archived groups">{archived.map(row)}</nav>
+            </details>
+          )}
+        </>
       )}
     </section>
   );
