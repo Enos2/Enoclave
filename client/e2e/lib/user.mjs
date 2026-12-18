@@ -15,13 +15,16 @@
 //           failing test can show it. DIAGNOSIS HELPERS for failure reports:
 //           probe(path) asks the API as this person and returns "status + start of
 //           the answer"; snapshot() returns a short summary of what the app itself
-//           holds (conversations, message counts, requests, groups, polls, call
-//           state) and which realtime events this browser has received. Actions:
+//           holds and which realtime events this browser has received. Actions:
 //           register, login, logout, waitReady (the app shows the user and the
-//           connection is online), startChatWith (search + open), openChat,
-//           openGroup, send, bubble and msg (find a message by its text),
-//           menuAction (open a message's menu and choose an entry), go (a menu link),
-//           section (a titled card on the Security page).
+//           connection is online), startChatWith / openChat / openGroup (search or
+//           list click, then WAIT UNTIL THE CHAT HEADER SHOWS THE WANTED NAME: the
+//           message box of the PREVIOUS chat is still on screen for a moment after the
+//           click, and text typed into it is lost when the new chat replaces it - the
+//           race that broke the first run of the features scenario), send, bubble and
+//           msg (find a message by its text), menuAction (open a message's menu and
+//           choose an entry), go (a menu link), section (a titled card on the
+//           Security page).
 // =============================================================================
 import { APP, PASSWORD, excerpt, uniqueName } from './util.mjs';
 
@@ -121,20 +124,26 @@ export class User {
     return this.page.getByRole('link', { name: label, exact: true }).click();
   }
 
+  // The header of the chat that is OPEN now shows this text (a person "@name" or a group title).
+  async chatOpen(headerText) {
+    await this.page.locator('.chat-head strong', { hasText: headerText }).waitFor();
+    await this.page.getByLabel('Message', { exact: true }).waitFor();
+  }
+
   async startChatWith(name) {
     await this.page.getByLabel('Find a username').fill(name);
     await this.page.locator('.results .chat-item', { hasText: `@${name}` }).click();
-    await this.page.getByLabel('Message', { exact: true }).waitFor();
+    await this.chatOpen(`@${name}`);
   }
 
   async openChat(name) {
     await this.page.locator('nav.chats a.chat-item', { hasText: `@${name}` }).click();
-    await this.page.getByLabel('Message', { exact: true }).waitFor();
+    await this.chatOpen(`@${name}`);
   }
 
   async openGroup(title) {
     await this.page.locator('.groups a.chat-item', { hasText: title }).click();
-    await this.page.getByLabel('Message', { exact: true }).waitFor();
+    await this.chatOpen(title);
   }
 
   async send(text) {

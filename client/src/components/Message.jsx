@@ -2,26 +2,29 @@
 // Project : Enoclave - private, end-to-end encrypted web chat
 // File    : client/src/components/Message.jsx
 // Purpose : One chat bubble, built from plug-in parts so features never edit this
-//           file. THE BODY: plain text is rendered as plain text (React escapes
-//           it and line breaks are kept), so a message can never inject HTML or
-//           script. A TYPED message (a file, a voice note ...) is decoded with
-//           lib/payload.js - which validates every field strictly - and drawn by
-//           the module in src/plugins/messageBodies that declares that kind; an
-//           unknown or invalid payload shows "Unsupported message". A message this
-//           device cannot decrypt shows a lock note. The small line under the body
-//           shows markers (🔥 burn after read, ⏱ will disappear, "edited") and the
-//           time; for the user's OWN messages also delivery state: … sending, ✓
-//           sent, ✓✓ delivered, blue ✓✓ read, or "Not sent" with the reason.
-//           Components from src/messageExtras (reaction chips, star/pin flags ...)
-//           are drawn under the bubble. A ⋯ button opens a menu made of every
-//           component in src/messageActions (react, edit, star, pin, unsend ...);
-//           the menu closes when clicking elsewhere. "Edit" turns the bubble into
-//           an inline editor that sends the new text re-encrypted through
-//           ctx.edit. ctx describes the open chat (see components/ChatView.jsx).
+//           file. THE BODY: plain text is drawn by components/RichText.jsx - React
+//           text with safe clickable links and @mentions of chat members, never HTML,
+//           so a message can never inject HTML or script. A TYPED message (a file, a
+//           voice note, a reply ...) is decoded with lib/payload.js - which validates
+//           every field strictly - and drawn by the module in
+//           src/plugins/messageBodies that declares that kind; an unknown or invalid
+//           payload shows "Unsupported message". A message this device cannot decrypt
+//           shows a lock note. The small line under the body shows markers (🔥 burn
+//           after read, ⏱ will disappear, "edited") and the time; for the user's OWN
+//           messages also delivery state: … sending, ✓ sent, ✓✓ delivered, blue ✓✓
+//           read, or "Not sent" with the reason. Components from src/messageExtras
+//           (reaction chips, star/pin flags ...) are drawn under the bubble. A ⋯ button
+//           opens a menu made of every component in src/messageActions (react, reply,
+//           forward, edit, star, pin, report, unsend ...); the menu closes when
+//           clicking elsewhere. "Edit" turns the bubble into an inline editor that
+//           sends the new text re-encrypted through ctx.edit. Every message element has
+//           the id "m-<message id>", which the in-chat search uses to scroll to it.
+//           ctx describes the open chat (see components/ChatView.jsx).
 // =============================================================================
 import { useEffect, useRef, useState } from 'react';
 import { decodePayload } from '../lib/payload.js';
 import { messageActions, messageExtras, plugins } from '../lib/slots.js';
+import RichText from './RichText.jsx';
 
 const BODIES = plugins('messageBodies');
 const time = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -37,7 +40,13 @@ function Ticks({ status }) {
 function Body({ m, ctx }) {
   if (m.undecryptable) return <em className="muted">🔒 This message cannot be decrypted on this device.</em>;
   const p = decodePayload(m.text);
-  if (p.kind === 'text') return <span className="text">{p.text}</span>;
+  if (p.kind === 'text') {
+    return (
+      <span className="text">
+        <RichText text={p.text} ctx={ctx} />
+      </span>
+    );
+  }
   const found = BODIES.find((b) => b.meta.kind === p.kind);
   if (!found) return <em className="muted">Unsupported message. Update the app to see it.</em>;
   return <found.Component p={p} m={m} ctx={ctx} />;
@@ -104,7 +113,7 @@ export default function Message({ m, status, ctx }) {
   const canAct = status !== 'sending' && status !== 'failed' && !m.id.startsWith('local:');
 
   return (
-    <div className={`msg ${m.mine ? 'mine' : 'theirs'}`}>
+    <div className={`msg ${m.mine ? 'mine' : 'theirs'}`} id={`m-${m.id}`}>
       <div className={`bubble${status === 'failed' ? ' failed' : ''}`}>
         {editing ? <EditBox m={m} ctx={ctx} done={() => setEditing(false)} /> : <Body m={m} ctx={ctx} />}
         <span className="meta">

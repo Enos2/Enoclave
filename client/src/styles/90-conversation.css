@@ -1,0 +1,24 @@
+/* =============================================================================
+Project : Enoclave - private, end-to-end encrypted web chat
+File    : client/src/styles/90-conversation.css
+Purpose : Styles for links and @mentions inside messages, the in-chat search
+          panel and its hits, the flash that marks a found message, and the rows of
+          the forward dialog. Loaded automatically by lib/slots.js.
+============================================================================== */
+.link-out { color: var(--accent); text-decoration: underline; overflow-wrap: anywhere; }
+.mention { color: var(--accent); }
+.mention.me { background: color-mix(in srgb, var(--accent) 24%, transparent); border-radius: 4px; padding: 0 3px; }
+
+.chat-search { border-bottom: 1px solid var(--line); background: var(--panel); padding: 4px 14px; }
+.search-body { display: grid; gap: 6px; padding: 6px 0 10px; }
+.search-hits { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 30vh; overflow-y: auto; }
+.search-hit { display: grid; gap: 2px; width: 100%; text-align: left; background: var(--bg); color: var(--text); border: 1px solid var(--line); font-weight: 400; overflow-wrap: anywhere; }
+.search-hit mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 3px; }
+
+.msg.flash .bubble { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.forward-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 34vh; overflow-y: auto; }
+.forward-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px; border-bottom: 1px solid var(--line); }
+
+/* File: client/src/styles/90-conversation.css */
+/* End of file */

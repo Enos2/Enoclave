@@ -3,22 +3,24 @@
 // File    : client/src/components/GroupChatView.jsx
 // Purpose : One group conversation. On mount it opens the group (details, keys,
 //           automatic rekey by an admin when needed, decrypted history - see
-//           actions/groups.js) and closes it on unmount. It builds the chat
-//           context "ctx" for the plug-in components - the SAME shape direct chats
-//           use, which is why reactions, edit, star, pin and the pinned bar work in
-//           groups without any group-specific code. The header shows the group
-//           avatar and name, "<n> members" (and "announcements" mode) and an Info
-//           button that reveals the management panel (components/GroupInfo.jsx).
-//           Banners explain why sending is unavailable: the group is waiting for a
-//           new key (an admin's device creates it), this device does not yet hold
-//           the current key, or the group is announcement-only and the user is not
-//           an admin. Messages from other people carry the sender's name above the
-//           bubble. Messages whose expiry has passed disappear from the screen at
-//           once (a 15-second timer re-checks). The composer offers normal and
-//           disappearing messages (burn-after-read and typing indicators are for
-//           direct chats only).
+//           actions/groups.js) and closes it on unmount. It builds the chat context
+//           "ctx" for the plug-in components - the SAME shape direct chats use, which
+//           is why reactions, replies, edit, star, pin, search, forward and the pinned
+//           bar work in groups without any group-specific code. The header shows the
+//           group avatar and name, then "<n> members" (and "announcements" mode) - or,
+//           while somebody is typing, "@bob is typing…" (typing indicators reach only
+//           members who also have them on) - and an Info button that reveals the
+//           management panel (components/GroupInfo.jsx). Banners explain why sending is
+//           unavailable: the group is waiting for a new key (an admin's device creates
+//           it), this device does not yet hold the current key, or the group is
+//           announcement-only and the user is not an admin. Messages from other people
+//           carry the sender's name above the bubble. Messages whose expiry has passed
+//           disappear from the screen at once (a 15-second timer re-checks). The message
+//           box offers normal and disappearing messages and tells the group when you
+//           type (burn-after-read is for direct chats only).
 // =============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { sendGroupTyping } from '../actions/group-typing.js';
 import { closeGroup, groupContext, openGroup, sendGroupMessage } from '../actions/groups.js';
 import { chatPanels } from '../lib/slots.js';
 import { useStore } from '../lib/store.js';
@@ -31,6 +33,8 @@ export default function GroupChatView({ groupId }) {
   const det = useStore((s) => s.groups.details[groupId]);
   const messages = useStore((s) => s.groups.messages[groupId]);
   const loadError = useStore((s) => s.groups.loadError);
+  const typingMap = useStore((s) => s.grouptyping.byGroup[groupId]);
+  const meId = useStore((s) => s.me?.id);
   const [error, setError] = useState('');
   const [showInfo, setShowInfo] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -40,6 +44,7 @@ export default function GroupChatView({ groupId }) {
   const ctx = useMemo(() => ({ ...groupContext(groupId, setError), ready }), [groupId, ready]);
   const isAdmin = det?.group.role === 'admin';
   const canPost = Boolean(det) && det.haveKey && !det.group.needsRekey && (!det.announcementOnly || isAdmin);
+  const typers = det && typingMap ? det.members.filter((m) => m.id !== meId && (typingMap[m.id] ?? 0) > Date.now()).map((m) => `@${m.username}`) : [];
 
   useEffect(() => {
     openGroup(groupId);
@@ -65,7 +70,11 @@ export default function GroupChatView({ groupId }) {
         <div className="grow">
           <strong>{det?.group.name ?? '…'}</strong>
           <div className="muted small">
-            {det ? `${det.members.length} members${det.announcementOnly ? ' · announcements' : ''}` : 'End-to-end encrypted'}
+            {typers.length
+              ? `${typers.join(', ')} ${typers.length > 1 ? 'are' : 'is'} typing…`
+              : det
+                ? `${det.members.length} members${det.announcementOnly ? ' · announcements' : ''}`
+                : 'End-to-end encrypted'}
           </div>
         </div>
         <button type="button" className="ghost" onClick={() => setShowInfo((v) => !v)}>ℹ️ Info</button>
@@ -102,7 +111,7 @@ export default function GroupChatView({ groupId }) {
       <Composer
         peerId={groupId}
         send={(text, opts) => sendGroupMessage(groupId, text, opts)}
-        typing={false}
+        typing={(isTyping) => sendGroupTyping(groupId, isTyping)}
         allowBurn={false}
         placeholder={canPost ? 'Write an encrypted message…' : 'You cannot post right now'}
         disabled={!ready || !canPost}
