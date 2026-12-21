@@ -5,22 +5,24 @@
 //           automatic rekey by an admin when needed, decrypted history - see
 //           actions/groups.js) and closes it on unmount. It builds the chat context
 //           "ctx" for the plug-in components - the SAME shape direct chats use, which
-//           is why reactions, replies, edit, star, pin, search, forward and the pinned
-//           bar work in groups without any group-specific code. The header shows the
-//           group avatar and name, then "<n> members" (and "announcements" mode) - or,
-//           while somebody is typing, "@bob is typing…" (typing indicators reach only
-//           members who also have them on) - and an Info button that reveals the
-//           management panel (components/GroupInfo.jsx). Banners explain why sending is
-//           unavailable: the group is waiting for a new key (an admin's device creates
-//           it), this device does not yet hold the current key, or the group is
-//           announcement-only and the user is not an admin. Messages from other people
-//           carry the sender's name above the bubble. Messages whose expiry has passed
-//           disappear from the screen at once (a 15-second timer re-checks). The message
-//           box offers normal and disappearing messages and tells the group when you
-//           type (burn-after-read is for direct chats only).
+//           is why reactions, replies, edit, star, pin, search, forward, chat options,
+//           "seen by" and the pinned bar work in groups without any group-specific
+//           code. The header shows the group avatar and name, then "<n> members" (and
+//           "announcements" mode) - or, while somebody is typing, "@bob is typing…" -
+//           and an Info button that reveals the management panel (components/
+//           GroupInfo.jsx). Banners explain why sending is unavailable: the group is
+//           waiting for a new key (an admin's device creates it), this device does not
+//           yet hold the current key, or the group is announcement-only and the user is
+//           not an admin. Messages from other people carry the sender's name above the
+//           bubble. Messages whose expiry has passed disappear from the screen at once
+//           (a 15-second timer re-checks). The message box offers normal, disappearing
+//           and BURN-AFTER-READ messages (the countdown starts when every member has
+//           read; a burn message is sent by actions/group-send.js, everything else by
+//           actions/groups.js) and tells the group when you type.
 // =============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sendGroupTyping } from '../actions/group-typing.js';
+import { sendGroupBurn } from '../actions/group-send.js';
 import { closeGroup, groupContext, openGroup, sendGroupMessage } from '../actions/groups.js';
 import { chatPanels } from '../lib/slots.js';
 import { useStore } from '../lib/store.js';
@@ -61,6 +63,8 @@ export default function GroupChatView({ groupId }) {
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
   }, [visible.length, groupId]);
+
+  const send = (text, opts) => (opts?.burnAfterReadSeconds ? sendGroupBurn(groupId, text, opts) : sendGroupMessage(groupId, text, opts));
 
   return (
     <section className="chat">
@@ -110,9 +114,8 @@ export default function GroupChatView({ groupId }) {
 
       <Composer
         peerId={groupId}
-        send={(text, opts) => sendGroupMessage(groupId, text, opts)}
+        send={send}
         typing={(isTyping) => sendGroupTyping(groupId, isTyping)}
-        allowBurn={false}
         placeholder={canPost ? 'Write an encrypted message…' : 'You cannot post right now'}
         disabled={!ready || !canPost}
         onError={setError}

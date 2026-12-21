@@ -1,0 +1,19 @@
+/* =============================================================================
+Project : Enoclave - private, end-to-end encrypted web chat
+File    : client/src/styles/95-extras.css
+Purpose : Styles for the "Seen by" line, the emoji panel and its buttons, and the
+          in-app notices (toasts). Loaded automatically by lib/slots.js.
+============================================================================== */
+.seen-by { font-size: 11.5px; color: var(--muted); margin-top: 2px; text-align: right; }
+
+.emoji-pop { width: 300px; }
+.emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; max-height: 190px; overflow-y: auto; }
+.emoji-btn { background: transparent; padding: 3px; font-size: 20px; line-height: 1.2; border-radius: 8px; }
+.emoji-btn:hover { background: var(--bg); }
+
+.toasts { position: fixed; right: 16px; bottom: 16px; z-index: 1050; display: grid; gap: 8px; max-width: min(340px, calc(100vw - 32px)); }
+.toast { display: flex; align-items: center; gap: 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; padding: 8px 10px; box-shadow: 0 8px 24px #0004; }
+.toast a { color: var(--text); text-decoration: none; font-weight: 600; flex: 1; overflow-wrap: anywhere; }
+
+/* File: client/src/styles/95-extras.css */
+/* End of file */

@@ -9,32 +9,34 @@
 //           character that the app uses to mark attachments is removed from typed
 //           text, so nobody can type a fake attachment. The select chooses the kind
 //           of message: normal, disappearing after 1 hour, 24 hours or 7 days, or -
-//           when allowBurn is true - burn-after-read (a 10-second or 1-minute
-//           countdown after the other person reads it). It STARTS on the chat's
-//           default disappearing timer (chat options, actions/chatprefs.js) and
-//           shows that timer even if it is an unusual value; choosing another kind
-//           overrides it for this box. REPLIES: when a reply was started from a
-//           message's menu (actions/reply.js) a bar "Replying to @name" with a ✕
-//           shows above the box and the message is sent as a reply payload (the quote
-//           travels inside the encrypted message); the reply state is cleared when
-//           the message is sent and put back if sending fails. TOOLS: every module in
-//           src/plugins/composerTools is drawn as a button row (attach, voice note,
-//           schedule, poll, call ...); each receives { ctx, disabled, onError, text,
-//           clear, opts }. HOW IT SENDS: by default a direct message to peerId; a
-//           chat that works differently passes send(text, opts) (groups do) and
-//           typing(isTyping), or typing={false} for none. While typing it tells the
-//           other side at most every 3 seconds. The box is cleared at once when
-//           sending; if encryption fails the text is put back and the error is
-//           shown.
+//           when allowBurn is true (the default) - burn-after-read (a 10-second or
+//           1-minute countdown after the other person reads it; in a group after
+//           EVERY member read it). It STARTS on the chat's default disappearing timer
+//           (chat options) and shows that timer even if it is an unusual value;
+//           choosing another kind overrides it for this box. DRAFTS: the text typed
+//           and not sent is kept per chat in memory (actions/drafts.js) so it is still
+//           there after visiting another chat or page; sending clears it. REPLIES: when
+//           a reply was started from a message's menu a bar "Replying to @name" shows
+//           above the box and the message is sent as a reply payload; the reply state is
+//           cleared when the message is sent and put back if sending fails. TOOLS: every
+//           module in src/plugins/composerTools is drawn as a button row (attach, voice
+//           note, schedule, poll, call, emoji ...); each receives { ctx, disabled,
+//           onError, text, clear, insert, opts } - insert(text) appends to the message.
+//           HOW IT SENDS: by default a direct message to peerId; a chat that works
+//           differently passes send(text, opts) (groups do) and typing(isTyping), or
+//           typing={false} for none. While typing it tells the other side at most every
+//           3 seconds. The box is cleared at once when sending; if encryption fails the
+//           text is put back and the error is shown.
 // =============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '../actions/chatprefs.js';
 import { sendMessage, sendTyping } from '../actions/direct.js';
+import { setDraft } from '../actions/drafts.js';
 import { clearReply, startReply } from '../actions/reply.js';
 import { describeTtl } from '../lib/chatprefs.js';
 import { asPlainText, encodeReply } from '../lib/payload.js';
 import { plugins } from '../lib/slots.js';
-import { useStore } from '../lib/store.js';
+import { getState, useStore } from '../lib/store.js';
 import { useChatTarget } from '../lib/target.js';
 
 const TOOLS = plugins('composerTools');
@@ -64,12 +66,12 @@ export default function Composer({
   allowBurn = true,
   placeholder = 'Write an encrypted message…',
 }) {
-  const [text, setText] = useState('');
+  const target = useChatTarget();
+  const chatKey = target ? `${target.kind}:${target.id}` : null;
+  const [text, setText] = useState(() => (chatKey ? getState().drafts.byChat[chatKey] ?? '' : ''));
   const [picked, setPicked] = useState(null);
   const lastTyping = useRef(0);
   const areaRef = useRef(null);
-  const target = useChatTarget();
-  const chatKey = target ? `${target.kind}:${target.id}` : null;
   const pref = useStore((s) => (chatKey ? s.chatprefs.byKey[chatKey] : undefined));
   const reply = useStore((s) => (chatKey ? s.reply.byChat[chatKey] : undefined));
 
@@ -85,6 +87,10 @@ export default function Composer({
   const opts = useMemo(() => optionsOf(kind), [kind]);
   const doSend = send ?? ((body, o) => sendMessage(peerId, body, o));
   const doTyping = typing === false ? null : (typing ?? ((v) => sendTyping(peerId, v)));
+
+  useEffect(() => {
+    if (chatKey) setDraft(chatKey, text);
+  }, [chatKey, text]);
 
   useEffect(() => {
     if (reply) areaRef.current?.focus();
@@ -145,7 +151,16 @@ export default function Composer({
       {TOOLS.length > 0 && (
         <div className="composer-tools">
           {TOOLS.map(({ id, Component }) => (
-            <Component key={id} ctx={target} disabled={disabled} onError={onError} text={text} clear={() => setText('')} opts={opts} />
+            <Component
+              key={id}
+              ctx={target}
+              disabled={disabled}
+              onError={onError}
+              text={text}
+              clear={() => setText('')}
+              insert={(s) => setText((t) => `${t}${s}`.slice(0, 3000))}
+              opts={opts}
+            />
           ))}
         </div>
       )}

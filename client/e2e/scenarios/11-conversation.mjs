@@ -9,8 +9,10 @@
 //           MENTIONS - Bob sees a mention of himself highlighted as his own, Carol sees
 //           the same mention highlighted but not as hers; TYPING - while Alice types
 //           (without sending) Bob's group header says she is typing; SEARCH - Bob finds
-//           a message through the search panel; FORWARD - Bob forwards that mention
-//           message to Carol through the forward dialog and it arrives in their chat.
+//           a message through the search panel; FORWARD - Bob and Carol share only a
+//           group (no chat of their own), so Bob forwards the mention message to Carol
+//           by SEARCHING her username in the forward dialog, and it arrives in their
+//           chat.
 // =============================================================================
 export const name = 'conversation';
 export const title = 'links, mentions, group typing, search, forward';
@@ -69,7 +71,7 @@ export async function run(t) {
     soft
   );
   await t.step(
-    "Bob sees that Alice is typing in the group",
+    'Bob sees that Alice is typing in the group',
     async () => {
       await alice.page.getByLabel('Message', { exact: true }).pressSequentially('abc');
       await bob.page.locator('.chat-head .muted', { hasText: 'typing' }).waitFor();
@@ -86,10 +88,11 @@ export async function run(t) {
     soft
   );
   await t.step(
-    'Bob forwards a message to Carol and it arrives in their chat',
+    'Bob forwards a message to Carol, found by searching her username',
     async () => {
       await bob.menuAction(`please-${t.tag}`, /Forward/);
       const dialog = bob.page.getByRole('dialog', { name: /Forward/ });
+      await dialog.getByLabel('Find a chat').fill(carol.name);
       const row = dialog.locator('.forward-row', { hasText: `@${carol.name}` });
       await row.waitFor();
       await row.getByRole('button', { name: 'Send' }).click();
