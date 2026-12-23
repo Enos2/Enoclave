@@ -6,13 +6,17 @@
 //           list shows the chat with an unread badge; Bob opens it and reads the
 //           decrypted text; Alice's message turns "read"; Bob replies. Then the
 //           message features are checked INDEPENDENTLY (soft steps - one broken
-//           feature does not hide the others): a reaction reaches the other person
-//           live (on a miss the step reloads that browser to say whether the
-//           reaction exists on the server and only the live update is missing); an
-//           edit shows "edited"; unsending removes a message for both; pinning
-//           shows the pinned bar for both; starring shows on the Starred page; both
-//           see the SAME safety number and Alice can verify Bob; and a
-//           burn-after-read message disappears after Bob has read it.
+//           feature does not hide the others, and every step first puts BOTH people
+//           back in the chat, so a failure can never leave the next step on the wrong
+//           page): a reaction reaches the other person live (on a miss the step
+//           reloads that browser to say whether the reaction exists on the server and
+//           only the live update is missing); an edit shows "edited"; unsending
+//           removes a message for both; pinning shows the pinned bar for both;
+//           starring shows the ⭐ marker and then the message on the Starred page (the
+//           step waits for the marker before leaving the chat, because the page can only
+//           list a star the server has saved, and always returns to the chat); both see
+//           the SAME safety number and Alice can verify Bob; and a burn-after-read
+//           message disappears after Bob has read it.
 // =============================================================================
 export const name = 'direct';
 export const title = 'one-to-one chat features';
@@ -28,6 +32,7 @@ export async function run(t) {
   const gone = `gone-${t.tag}`;
   const burn = `burn-${t.tag}`;
   const soft = { soft: true };
+  const inChat = () => Promise.all([alice.openChat(bob.name), bob.openChat(alice.name)]);
 
   await t.step('two people register', () => Promise.all([alice.register(), bob.register()]));
   await t.step('Alice finds Bob by username and opens a chat', () => alice.startChatWith(bob.name));
@@ -53,6 +58,7 @@ export async function run(t) {
   await t.step(
     'Bob reacts with a thumbs-up and Alice sees it live',
     async () => {
+      await inChat();
       await bob.msg(m1).getByRole('button', { name: 'Message actions' }).click();
       await bob.page.getByRole('button', { name: 'thumbs up', exact: true }).click();
       await bob.msg(m1).locator('.chip').waitFor();
@@ -71,6 +77,7 @@ export async function run(t) {
   await t.step(
     'Alice edits a message and Bob sees the new text marked edited',
     async () => {
+      await inChat();
       await alice.send(m3);
       await bob.bubble(m3).waitFor();
       await alice.menuAction(m3, /Edit/);
@@ -84,6 +91,7 @@ export async function run(t) {
   await t.step(
     'Alice unsends a message and it disappears for both',
     async () => {
+      await inChat();
       await alice.send(gone);
       await bob.bubble(gone).waitFor();
       await alice.menuAction(gone, /Unsend for everyone/);
@@ -95,6 +103,7 @@ export async function run(t) {
   await t.step(
     'Alice pins a message and the pinned bar shows for both',
     async () => {
+      await inChat();
       await alice.menuAction(m1, /^\S+ Pin$/);
       await alice.page.locator('.pins-bar').waitFor();
       await bob.page.locator('.pins-bar').waitFor();
@@ -104,16 +113,22 @@ export async function run(t) {
   await t.step(
     'Bob stars a message and finds it on the Starred page',
     async () => {
+      await inChat();
       await bob.menuAction(m2, /^\S+ Star$/);
+      await bob.msg(m2).getByText('⭐ Starred').waitFor();
       await bob.go('Starred');
-      await bob.page.locator('.starred-item', { hasText: m2 }).waitFor();
-      await bob.openChat(alice.name);
+      try {
+        await bob.page.locator('.starred-item', { hasText: m2 }).waitFor();
+      } finally {
+        await bob.openChat(alice.name);
+      }
     },
     soft
   );
   await t.step(
     'both see the same safety number',
     async () => {
+      await inChat();
       for (const person of [alice, bob]) await person.page.getByRole('button', { name: /Security/ }).click();
       const [a, b] = await Promise.all([alice.page.locator('.safety-number').innerText(), bob.page.locator('.safety-number').innerText()]);
       if (!/^\d{5}( \d{5}){5}$/.test(a)) throw new Error(`unexpected safety number "${a}"`);
@@ -124,6 +139,7 @@ export async function run(t) {
   await t.step(
     'Alice marks Bob as verified',
     async () => {
+      await inChat();
       await alice.page.getByRole('button', { name: 'Mark as verified' }).click();
       await alice.page.getByText(/You verified this person/).waitFor();
     },
@@ -132,6 +148,7 @@ export async function run(t) {
   await t.step(
     'a burn-after-read message disappears after Bob has read it',
     async () => {
+      await inChat();
       await alice.page.getByLabel('Message type').selectOption('burn:10');
       await alice.send(burn);
       await bob.bubble(burn).waitFor();
