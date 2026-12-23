@@ -269,7 +269,7 @@ jobs:
           fetch-depth: 0
 
       - name: Download the RECAP file
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: recap-checks
           path: ${{ runner.temp }}/recaps
@@ -343,7 +343,7 @@ jobs:
           fetch-depth: 0
 
       - name: Download the RECAP files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: recap-*
           path: ${{ runner.temp }}/recaps
