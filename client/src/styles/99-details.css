@@ -1,0 +1,11 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-details.css
+   Purpose : The "Details" rows inside a message's menu.
+============================================================================ */
+.message-details { margin: 0; padding: 4px 10px; font-size: 12px; }
+.message-details dt { color: var(--accent); }
+.message-details dd { margin: 0 0 4px; }
+
+/* File: client/src/styles/99-details.css
+   End of file */
