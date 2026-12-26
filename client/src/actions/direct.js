@@ -23,7 +23,9 @@
 //           Message content never leaves this device unencrypted.
 // =============================================================================
 import { api } from '../lib/api.js';
+import { noteArrival, noteRemoval, watchArrivals } from '../lib/arrivals.js';
 import { decryptFrom, encryptFor } from '../lib/keys.js';
+import { keepUnsent, PAGE_SIZE } from '../lib/merge.js';
 import { emitAck, emitFast } from '../lib/socket.js';
 import { defineSlice, getState, setState } from '../lib/store.js';
 
@@ -36,6 +38,7 @@ defineSlice('direct', {
   unread: {},
   active: null,
   loadError: null,
+  more: {},
 });
 
 const patch = (fn) => setState((s) => ({ direct: { ...s.direct, ...fn(s.direct) } }));
@@ -57,7 +60,7 @@ export async function ensurePeer(peerId) {
   return getState().direct.peers[peerId] ?? refreshPeer(peerId);
 }
 
-async function toView(peer, m) {
+export async function toView(peer, m) {
   const text = await decryptFrom(peer, m.ciphertext, m.iv);
   return {
     id: m.id,
@@ -135,15 +138,19 @@ async function syncReceipts(peerId, views) {
 
 export async function openChat(peerId) {
   patch((d) => ({ active: peerId, loadError: null, unread: { ...d.unread, [peerId]: 0 } }));
+  const live = watchArrivals(`direct:${peerId}`);
   try {
     const peer = await refreshPeer(peerId);
-    const { messages } = await api.messages.history(peerId, 100);
+    const { messages } = await api.messages.history(peerId, PAGE_SIZE);
     const views = await Promise.all(messages.map((m) => toView(peer, m)));
     if (getState().direct.active !== peerId) return;
-    setMessages(peerId, () => views);
+    setMessages(peerId, (list) => keepUnsent(list, live.apply(views)));
+    patch((d) => ({ more: { ...d.more, [peerId]: messages.length === PAGE_SIZE } }));
     await syncReceipts(peerId, views);
   } catch (err) {
-    patch(() => ({ loadError: err.message }));
+    if (getState().direct.active === peerId) patch(() => ({ loadError: err.message }));
+  } finally {
+    live.stop();
   }
 }
 
@@ -174,7 +181,9 @@ export async function sendMessage(peerId, text, opts = {}) {
   const body = text.trim();
   if (!body) return false;
   const peer = await ensurePeer(peerId);
-  const { ciphertext, iv } = await encryptFor(peer, body);
+  const keyTag = JSON.stringify(peer.publicKey);
+  const sealed = opts.sealed?.keyTag === keyTag ? opts.sealed : { keyTag, ...(await encryptFor(peer, body)) };
+  const { ciphertext, iv } = sealed;
   const local = {
     id: `local:${iv}`,
     iv,
@@ -185,12 +194,15 @@ export async function sendMessage(peerId, text, opts = {}) {
     expiresAt: null,
     editedAt: null,
     burn: opts.burnAfterReadSeconds ?? null,
+    ttl: opts.ttlSeconds ?? null,
+    sealed,
     status: 'sending',
     error: null,
   };
   setMessages(peerId, (list) => [...list, local]);
 
   const payload = { to: peerId, ciphertext, iv };
+  if (sealed === opts.sealed) payload.retry = true;
   if (opts.ttlSeconds) payload.ttlSeconds = opts.ttlSeconds;
   if (opts.burnAfterReadSeconds) payload.burnAfterReadSeconds = opts.burnAfterReadSeconds;
   const ack = await emitAck('message:send', payload);
@@ -207,6 +219,7 @@ export async function sendMessage(peerId, text, opts = {}) {
 }
 
 export function removeMessage(messageId) {
+  noteRemoval(messageId);
   patch((d) => {
     const messages = {};
     for (const [peerId, list] of Object.entries(d.messages)) messages[peerId] = list.filter((m) => m.id !== messageId);
@@ -256,6 +269,7 @@ export async function receiveMessage(m) {
     }
   }
 
+  noteArrival(`direct:${peerId}`, view);
   if (peerId in getState().direct.messages) mergeIncoming(peerId, view);
   moveToTop(peerId, peer.username);
 

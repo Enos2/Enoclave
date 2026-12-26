@@ -30,6 +30,18 @@ const COLS = 'id, from_id, to_id, ciphertext, iv, created_at, expires_at, burn_a
 const NOT_EXPIRED = '(expires_at IS NULL OR expires_at > now())';
 const MAX_EDITS = 10;
 
+// A retry resends the identical IV and ciphertext: find the copy already stored.
+export async function findSentMessage({ from, to, iv, ciphertext }) {
+  const { rows } = await query(
+    `SELECT ${COLS} FROM messages
+     WHERE from_id = $1 AND to_id = $2 AND created_at > now() - interval '1 day'
+       AND iv = $3 AND ciphertext = $4
+     LIMIT 1`,
+    [from, to, iv, ciphertext]
+  );
+  return rows[0] || null;
+}
+
 export async function createMessage({ from, to, ciphertext, iv, ttlSeconds, burnSeconds }) {
   const { rows } = await query(
     `INSERT INTO messages (from_id, to_id, ciphertext, iv, expires_at, burn_after_read_seconds)
@@ -121,14 +133,16 @@ export async function listConversations(userId) {
   return rows;
 }
 
-export async function getHistory(me, peer, limit) {
+// "before" (ISO timestamp, optional) returns the page of messages older than that moment.
+export async function getHistory(me, peer, limit, before = null) {
   const { rows } = await query(
     `SELECT ${COLS} FROM messages
      WHERE ((from_id = $1 AND to_id = $2) OR (from_id = $2 AND to_id = $1))
        AND ${NOT_EXPIRED}
+       AND ($4::timestamptz IS NULL OR created_at < $4::timestamptz)
      ORDER BY created_at DESC
      LIMIT $3`,
-    [me, peer, limit]
+    [me, peer, limit, before]
   );
   return rows.reverse();
 }

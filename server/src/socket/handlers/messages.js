@@ -22,7 +22,7 @@
 // =============================================================================
 import { z } from 'zod';
 import { userExists } from '../../models/User.js';
-import { createMessage } from '../../models/Message.js';
+import { createMessage, findSentMessage } from '../../models/Message.js';
 import { routeMessage } from '../../models/Privacy.js';
 import { isUuid, serializeMessage } from '../../utils/serialize.js';
 
@@ -32,6 +32,7 @@ const sendSchema = z
   .object({
     to: z.string().refine(isUuid),
     ciphertext: z.string().min(1).max(20000).regex(base64),
+    retry: z.boolean().optional(),
     iv: z.string().min(16).max(32).regex(base64),
     ttlSeconds: z.number().int().min(5).max(604800).optional(),
     burnAfterReadSeconds: z.number().int().min(3).max(3600).optional(),
@@ -56,6 +57,12 @@ export default function register({ io, socket, allowed }) {
       const { to, ciphertext, iv, ttlSeconds, burnAfterReadSeconds } = parsed.data;
       if (to === me) return reply({ ok: false, error: 'Invalid recipient' });
       if (!(await userExists(to))) return reply({ ok: false, error: 'Invalid recipient' });
+
+      const already = parsed.data.retry && (await findSentMessage({ from: me, to, iv, ciphertext }));
+      if (already) {
+        socket.emit('message:new', serializeMessage(already)); // only the retrying sender missed it
+        return reply({ ok: true });
+      }
 
       const verdict = await routeMessage(me, to);
       if (verdict.action === 'error') return reply({ ok: false, error: REFUSALS[verdict.code] });

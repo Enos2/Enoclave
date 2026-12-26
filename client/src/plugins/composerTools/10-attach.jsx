@@ -31,7 +31,7 @@ export default function Attach({ ctx, disabled, onError, opts }) {
     onError('');
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      await sendAttachment(ctx, { kind: 'file', bytes, name: file.name, mime: safeMime(file.type) }, { ttlSeconds: opts.ttlSeconds });
+      await sendAttachment(ctx, { kind: 'file', bytes, name: file.name, mime: safeMime(file.type) }, opts);
     } catch (err) {
       onError(err.message || 'Could not send the file');
     } finally {

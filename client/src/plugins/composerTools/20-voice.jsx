@@ -9,7 +9,9 @@
 //           minutes automatically. Send encrypts the audio on this device and
 //           uploads it as ciphertext like any attachment (actions/attachments.js);
 //           Cancel throws it away. The microphone is released as soon as recording
-//           stops, and leaving the chat while recording cancels it. Errors
+//           stops, and leaving the chat while recording cancels it, also while
+//           the browser is still granting access; a second click meanwhile does
+//           nothing. Errors
 //           (permission denied, unsupported browser, too large, blocked) go to the
 //           chat's error banner. The "still mounted" flag is set to true every time
 //           the component's effect starts: React's development mode mounts, unmounts
@@ -17,7 +19,7 @@
 //           unmount made every recording hang on "recording" and never send.
 // =============================================================================
 import { useEffect, useRef, useState } from 'react';
-import { sendAttachment } from '../../actions/attachments.js';
+import { NO_BURN, sendAttachment } from '../../actions/attachments.js';
 import { safeMime } from '../../lib/payload.js';
 
 const TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
@@ -29,6 +31,7 @@ export default function Voice({ ctx, disabled, onError, opts }) {
   const [seconds, setSeconds] = useState(0);
   const session = useRef(null);
   const alive = useRef(true);
+  const asking = useRef(false); // true while the browser is still granting access
 
   useEffect(() => {
     alive.current = true;
@@ -61,7 +64,7 @@ export default function Voice({ ctx, disabled, onError, opts }) {
       const type = s.recorder.mimeType || 'audio/webm';
       const bytes = new Uint8Array(await new Blob(s.chunks, { type }).arrayBuffer());
       const dur = Math.max(1, Math.round((Date.now() - s.started) / 1000));
-      await sendAttachment(ctx, { kind: 'voice', bytes, name: 'voice', mime: safeMime(type.split(';')[0], 'audio/webm'), dur }, { ttlSeconds: opts.ttlSeconds });
+      await sendAttachment(ctx, { kind: 'voice', bytes, name: 'voice', mime: safeMime(type.split(';')[0], 'audio/webm'), dur }, opts);
     } catch (err) {
       onError(err.message || 'Could not send the voice note');
     } finally {
@@ -74,12 +77,24 @@ export default function Voice({ ctx, disabled, onError, opts }) {
       onError('Voice notes are not supported in this browser.');
       return;
     }
+    if (opts.burnAfterReadSeconds) {
+      onError(NO_BURN);
+      return;
+    }
+    if (asking.current || session.current) return;
+    asking.current = true;
     onError('');
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       onError('Microphone access was denied.');
+      return;
+    } finally {
+      asking.current = false;
+    }
+    if (!alive.current) {
+      stream.getTracks().forEach((t) => t.stop()); // the chat was left while we waited
       return;
     }
     const type = TYPES.find((t) => MediaRecorder.isTypeSupported(t));

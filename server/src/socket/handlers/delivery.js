@@ -30,7 +30,7 @@ export default function register({ io, socket, allowed }) {
   socket.on('message:delivered', async (payload, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     try {
-      if (!allowed(socket)) return reply({ ok: false, error: 'Slow down' });
+      if (!allowed(socket, 'auto')) return reply({ ok: false, error: 'Slow down' });
       const parsed = schema.safeParse(payload);
       if (!parsed.success) return reply({ ok: false, error: 'Invalid request' });
 

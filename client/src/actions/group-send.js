@@ -29,7 +29,9 @@ export async function sendGroupBurn(groupId, text, opts = {}) {
   const det = getState().groups.details[groupId];
   if (!det) throw new Error('The group is still loading');
   const { epoch } = det.group;
-  const { ciphertext, iv } = await encryptGroup(groupId, epoch, body);
+  const keyTag = epoch;
+  const sealed = opts.sealed?.keyTag === keyTag ? opts.sealed : { keyTag, ...(await encryptGroup(groupId, epoch, body)) };
+  const { ciphertext, iv } = sealed;
   const me = getState().me;
   const local = {
     id: `local:${iv}`,
@@ -46,10 +48,11 @@ export async function sendGroupBurn(groupId, text, opts = {}) {
     burn: opts.burnAfterReadSeconds ?? null,
     status: 'sending',
     error: null,
+    sealed,
   };
   setList(groupId, (list) => [...list, local]);
 
-  const ack = await emitAck('group:send', { groupId, epoch, ciphertext, iv, burnAfterReadSeconds: opts.burnAfterReadSeconds });
+  const ack = await emitAck('group:send', { groupId, epoch, ciphertext, iv, burnAfterReadSeconds: opts.burnAfterReadSeconds, retry: sealed === opts.sealed || undefined });
   if (!ack?.ok) {
     setList(groupId, (list) => list.map((m) => (m.iv === iv && m.mine ? { ...m, status: 'failed', error: ack?.error || 'Not sent' } : m)));
     if (ack?.epoch) quiet(refreshGroup(groupId).then(() => ensureKeys(groupId)));

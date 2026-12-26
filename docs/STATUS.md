@@ -19,6 +19,8 @@ Purpose : The honest state of the project in one place: every layer of
 | Production build | `cd client; npm run build` (CI) | the app compiles and bundles | 2026-12-12 CI: pass |
 | Browser end-to-end (9 scenarios, 85 steps) | `cd client; npm run e2e` and `npm run e2e:prod` (CI: both) | the whole app in real browsers as different people | 2026-12-12 CI: all pass, on the dev server and on the production build |
 
+2026-12-25, local run only (not CI): all API suites including the new day16, 76 unit tests, the file check, the production build and all 14 browser scenarios pass. This covers paging of older history, retrying unsent messages, separate socket limits, and the test runner exit code.
+
 ## What the browser tests cover
 Accounts and device switching, one-to-one chat (read receipts, reactions, edit, unsend, pin, star, safety numbers, burn-after-read), groups (keys, adding and removing members with re-keying, polls, announcement-only), files and voice notes and scheduled messages, settings and two-factor and export and deletion, message requests, moderation (reports, admin console, suspension, audit trail), voice calls, and the installable-app pieces.
 

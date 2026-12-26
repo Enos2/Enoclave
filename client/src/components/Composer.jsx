@@ -1,8 +1,8 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
 // File    : client/src/components/Composer.jsx
-// Purpose : The message box, shared by direct chats and groups. Enter sends,
-//           Shift+Enter adds a line (and a composition in progress, for example
+// Purpose : The message box, shared by direct chats and groups. Enter sends (unless
+//           turned off in Settings, lib/sendkey.js), Shift+Enter adds a line (and a composition in progress, for example
 //           with an input method, is not cut off). Messages are limited to 3000
 //           characters, which always fits the server's ciphertext limit even for
 //           4-byte characters and the extra bytes of a reply. A leading control
@@ -26,7 +26,8 @@
 //           differently passes send(text, opts) (groups do) and typing(isTyping), or
 //           typing={false} for none. While typing it tells the other side at most every
 //           3 seconds. The box is cleared at once when sending; if encryption fails the
-//           text is put back and the error is shown.
+//           text is put back (above anything typed since, even if another page was
+//           opened meanwhile) and the error is shown.
 // =============================================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '../actions/chatprefs.js';
@@ -35,6 +36,8 @@ import { setDraft } from '../actions/drafts.js';
 import { clearReply, startReply } from '../actions/reply.js';
 import { describeTtl } from '../lib/chatprefs.js';
 import { asPlainText, encodeReply } from '../lib/payload.js';
+import { restoreText } from '../lib/restore.js';
+import { isSendKey } from '../lib/sendkey.js';
 import { plugins } from '../lib/slots.js';
 import { getState, useStore } from '../lib/store.js';
 import { useChatTarget } from '../lib/target.js';
@@ -99,6 +102,10 @@ export default function Composer({
   async function submit() {
     const typed = asPlainText(text.trim());
     if (!typed || disabled) return;
+    if (typed.length > 3000) {
+      onError('Messages are limited to 3000 characters. Please shorten it.');
+      return;
+    }
     const pending = reply;
     const body = pending ? encodeReply({ text: typed, re: pending }) : typed;
     setText('');
@@ -108,7 +115,11 @@ export default function Composer({
     try {
       await doSend(body, opts);
     } catch (err) {
-      setText(typed);
+      // read the draft from the store: this box may be gone if another page was opened
+      const current = chatKey ? getState().drafts.byChat[chatKey] ?? '' : areaRef.current?.value ?? '';
+      const restored = restoreText(typed, current);
+      if (chatKey) setDraft(chatKey, restored);
+      setText(restored);
       if (pending && chatKey) startReply(chatKey, pending);
       onError(err.message || 'Could not send the message');
     }
@@ -125,7 +136,7 @@ export default function Composer({
   }
 
   function onKeyDown(e) {
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (isSendKey(e)) {
       e.preventDefault();
       submit();
     }

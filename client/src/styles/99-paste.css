@@ -1,0 +1,12 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-paste.css
+   Purpose : The list of pasted or dropped files waiting to be sent, and the
+             checkbox row in Settings.
+============================================================================ */
+.paste-tray { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.check-row { display: flex; align-items: center; gap: 8px; }
+.check-row input { width: auto; }
+
+/* File: client/src/styles/99-paste.css
+   End of file */

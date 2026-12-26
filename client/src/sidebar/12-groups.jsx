@@ -11,17 +11,20 @@
 //           is highlighted.
 // =============================================================================
 import '../actions/chatprefs.js';
+import '../actions/drafts.js';
 import Avatar from '../components/Avatar.jsx';
 import { isMuted, prefKey, splitChats } from '../lib/chatprefs.js';
 import { usePath } from '../lib/router.js';
 import { useStore } from '../lib/store.js';
 
 function Row({ group, path, unread, pref }) {
+  const draft = useStore((s) => s.drafts.byChat[`group:${group.id}`]);
   const muted = isMuted(pref);
   return (
     <a href={`#/group/${group.id}`} className={`chat-item${path === `/group/${group.id}` ? ' active' : ''}`}>
       <Avatar name={group.name} />
       <span className="grow">{group.name}</span>
+      {draft?.trim() && path !== `/group/${group.id}` && <span className="draft-mark">Draft</span>}
       {pref?.pinned && <span title="Pinned" aria-label="Pinned">📌</span>}
       {muted && <span title="Muted" aria-label="Muted">🔕</span>}
       {group.needsRekey && <span title="Waiting for a new encryption key">🔑</span>}

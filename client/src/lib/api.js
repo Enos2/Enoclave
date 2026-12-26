@@ -99,7 +99,7 @@ export const api = {
   },
   messages: {
     conversations: () => get('/messages'),
-    history: (peerId, limit = 100) => get(`/messages/${e(peerId)}${qs({ limit })}`),
+    history: (peerId, limit = 100, before) => get(`/messages/${e(peerId)}${qs({ limit, before })}`),
     deleteItem: (id) => del(`/messages/item/${e(id)}`),
     clear: (peerId) => del(`/messages/${e(peerId)}`),
   },

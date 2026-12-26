@@ -34,6 +34,18 @@ const MAX_EDITS = 10;
 
 // Returns the stored message, or null when the sender may not post (not a member, stale epoch,
 // rekey pending, the room has expired, or an announcement-only group and the sender is not an admin).
+// A retry resends the identical IV and ciphertext: find the copy already stored.
+export async function findSentGroupMessage({ groupId, fromId, iv, ciphertext }) {
+  const { rows } = await query(
+    `SELECT ${COLS} FROM group_messages
+     WHERE group_id = $1 AND from_id = $2 AND created_at > now() - interval '1 day'
+       AND iv = $3 AND ciphertext = $4
+     LIMIT 1`,
+    [groupId, fromId, iv, ciphertext]
+  );
+  return rows[0] || null;
+}
+
 export async function createGroupMessage({ groupId, fromId, epoch, ciphertext, iv, ttlSeconds, burnSeconds }) {
   const { rows } = await query(
     `INSERT INTO group_messages (group_id, from_id, epoch, ciphertext, iv, expires_at, burn_after_read_seconds)

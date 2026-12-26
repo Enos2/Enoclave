@@ -6,8 +6,8 @@
 //           a valid, non-revoked session. Each socket joins a per-user room
 //           (shared by all of that user's devices) and a per-session room (so
 //           one device can be disconnected when its session is revoked).
-//           It also owns the per-socket rate limiter (30 events per 10
-//           seconds), shared by every handler.
+//           It also owns the per-socket rate limiter (per 10 seconds: 30 sends, and
+//           separately 120 receipt, delivery, read and presence events), shared by every handler.
 //           Features do NOT live here. Every file in ./handlers is loaded
 //           automatically at startup and must export a default function
 //           register({ io, socket, allowed }) that attaches its own events.
@@ -44,12 +44,17 @@ function parseCookies(header = '') {
   return out;
 }
 
-// Sliding-window limiter: at most 30 events per socket in any 10 seconds.
-function allowed(socket) {
+// Sliding-window limiter per socket, per 10 seconds. Sending has its own bucket (30);
+// automatic traffic (receipts, delivery, read and presence) has another (120), so
+// that merely RECEIVING a busy chat can never stop someone from replying.
+const LIMITS = { send: 30, auto: 120 };
+
+function allowed(socket, bucket = 'send') {
   const now = Date.now();
-  const win = (socket.data.window ??= []);
+  const windows = (socket.data.windows ??= {});
+  const win = (windows[bucket] ??= []);
   while (win.length && now - win[0] > 10_000) win.shift();
-  if (win.length >= 30) return false;
+  if (win.length >= LIMITS[bucket]) return false;
   win.push(now);
   return true;
 }

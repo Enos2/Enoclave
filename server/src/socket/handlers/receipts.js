@@ -32,7 +32,7 @@ export default function register({ io, socket, allowed }) {
   socket.on('receipt:read', async (payload, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     try {
-      if (!allowed(socket)) return reply({ ok: false, error: 'Slow down' });
+      if (!allowed(socket, 'auto')) return reply({ ok: false, error: 'Slow down' });
       const parsed = directSchema.safeParse(payload);
       if (!parsed.success) return reply({ ok: false, error: 'Invalid request' });
       const { peerId, upTo } = parsed.data;
@@ -51,7 +51,7 @@ export default function register({ io, socket, allowed }) {
   socket.on('receipt:group_read', async (payload, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     try {
-      if (!allowed(socket)) return reply({ ok: false, error: 'Slow down' });
+      if (!allowed(socket, 'auto')) return reply({ ok: false, error: 'Slow down' });
       const parsed = groupSchema.safeParse(payload);
       if (!parsed.success) return reply({ ok: false, error: 'Invalid request' });
       const { groupId, upTo } = parsed.data;

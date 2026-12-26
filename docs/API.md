@@ -40,6 +40,12 @@ Purpose : The complete reference for the Enoclave backend, written for the
 | DELETE `/item/:id` | | sender unsends for both |
 | DELETE `/:userId` | | clears the chat for both |
 
+`GET /api/messages/:userId` also takes `before=<ISO time>` to return the page older than that moment (used by "Load older messages"; `limit` is at most 100).
+
+Sending the same `iv` and `ciphertext` again with `retry: true` stores nothing new: it succeeds and the message is echoed to the sender only, for direct and group messages.
+
+Socket limits per connection and 10 seconds: 30 messages sent; separately, 120 receipt, delivery, read and presence events.
+
 ## Sessions `/api/sessions`
 | GET `/` | | `{sessions:[{id,device,createdAt,lastSeenAt,expiresAt,current}]}` |
 |---|---|---|

@@ -32,7 +32,9 @@ router.get('/:userId', async (req, res, next) => {
     const peer = req.params.userId;
     if (!isUuid(peer)) return res.status(400).json({ error: 'Invalid input' });
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 100);
-    const rows = await getHistory(req.user.id, peer, limit);
+    const raw = typeof req.query.before === 'string' ? Date.parse(req.query.before) : NaN;
+    const before = Number.isNaN(raw) ? null : new Date(raw).toISOString();
+    const rows = await getHistory(req.user.id, peer, limit, before);
     res.json({ messages: rows.map(serializeMessage) });
   } catch (err) {
     next(err);

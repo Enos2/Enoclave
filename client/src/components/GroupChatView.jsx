@@ -20,14 +20,17 @@
 //           read; a burn message is sent by actions/group-send.js, everything else by
 //           actions/groups.js) and tells the group when you type.
 // =============================================================================
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { sendGroupTyping } from '../actions/group-typing.js';
 import { sendGroupBurn } from '../actions/group-send.js';
 import { closeGroup, groupContext, openGroup, sendGroupMessage } from '../actions/groups.js';
 import { chatPanels } from '../lib/slots.js';
+import { sameDay } from '../lib/daylabel.js';
 import { useStore } from '../lib/store.js';
+import { useStickyScroll } from '../lib/stickyscroll.js';
 import Avatar from './Avatar.jsx';
 import Composer from './Composer.jsx';
+import DayDivider from './DayDivider.jsx';
 import GroupInfo from './GroupInfo.jsx';
 import Message from './Message.jsx';
 
@@ -40,7 +43,6 @@ export default function GroupChatView({ groupId }) {
   const [error, setError] = useState('');
   const [showInfo, setShowInfo] = useState(false);
   const [now, setNow] = useState(Date.now());
-  const endRef = useRef(null);
 
   const ready = messages !== undefined;
   const ctx = useMemo(() => ({ ...groupContext(groupId, setError), ready }), [groupId, ready]);
@@ -60,9 +62,7 @@ export default function GroupChatView({ groupId }) {
 
   const visible = useMemo(() => (messages ?? []).filter((m) => !m.expiresAt || m.expiresAt > now), [messages, now]);
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' });
-  }, [visible.length, groupId]);
+  const { listRef, onScroll, unseen, jump } = useStickyScroll(visible[visible.length - 1]);
 
   const send = (text, opts) => (opts?.burnAfterReadSeconds ? sendGroupBurn(groupId, text, opts) : sendGroupMessage(groupId, text, opts));
 
@@ -100,17 +100,22 @@ export default function GroupChatView({ groupId }) {
       {det?.announcementOnly && !isAdmin && <div className="banner">Only admins can post in this group.</div>}
       {(error || loadError) && <div className="banner error" role="alert">{error || loadError}</div>}
 
-      <div className="messages">
+      <div className="messages" ref={listRef} onScroll={onScroll}>
         {messages === undefined && !loadError && <p className="muted center">Loading…</p>}
         {ready && visible.length === 0 && <p className="muted center">No messages yet.</p>}
         {visible.map((m, i) => (
-          <div key={m.id} className={`group-msg ${m.mine ? 'mine' : 'theirs'}`}>
-            {!m.mine && (i === 0 || visible[i - 1].from !== m.from) && <span className="sender">@{m.fromName ?? 'former member'}</span>}
+          <Fragment key={m.id}>
+          <DayDivider previous={visible[i - 1]} message={m} />
+          <div className={`group-msg ${m.mine ? 'mine' : 'theirs'}`}>
+            {!m.mine && (i === 0 || visible[i - 1].from !== m.from || !sameDay(visible[i - 1].createdAt, m.createdAt)) && <span className="sender">@{m.fromName ?? 'former member'}</span>}
             <Message m={m} status={m.mine ? m.status : null} ctx={ctx} />
           </div>
+          </Fragment>
         ))}
-        <div ref={endRef} />
       </div>
+      {unseen && (
+        <button type="button" className="new-messages" onClick={jump}>↓ New messages</button>
+      )}
 
       <Composer
         peerId={groupId}

@@ -19,15 +19,17 @@
 //           composer is disabled until the history has loaded and while the
 //           person is blocked.
 // =============================================================================
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { clearChat, closeChat, markActiveRead, openChat } from '../actions/direct.js';
 import { directContext } from '../actions/message-extras.js';
 import { addContact, blockUser, removeContact, unblockUser } from '../actions/social.js';
 import { navigate } from '../lib/router.js';
 import { chatPanels } from '../lib/slots.js';
 import { useStore } from '../lib/store.js';
+import { useStickyScroll } from '../lib/stickyscroll.js';
 import Avatar from './Avatar.jsx';
 import Composer from './Composer.jsx';
+import DayDivider from './DayDivider.jsx';
 import Message from './Message.jsx';
 import Security from './Security.jsx';
 
@@ -55,7 +57,6 @@ export default function ChatView({ peerId }) {
   const [error, setError] = useState('');
   const [showSecurity, setShowSecurity] = useState(false);
   const [now, setNow] = useState(Date.now());
-  const endRef = useRef(null);
   const menuRef = useRef(null);
 
   const ready = messages !== undefined;
@@ -82,9 +83,7 @@ export default function ChatView({ peerId }) {
 
   const visible = useMemo(() => (messages ?? []).filter((m) => !m.expiresAt || m.expiresAt > now), [messages, now]);
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' });
-  }, [visible.length, peerId]);
+  const { listRef, onScroll, unseen, jump } = useStickyScroll(visible[visible.length - 1]);
 
   const run = (fn, confirmText) => async () => {
     if (menuRef.current) menuRef.current.open = false;
@@ -142,14 +141,19 @@ export default function ChatView({ peerId }) {
       ))}
       {(error || loadError) && <div className="banner error" role="alert">{error || loadError}</div>}
 
-      <div className="messages">
+      <div className="messages" ref={listRef} onScroll={onScroll}>
         {messages === undefined && !loadError && <p className="muted center">Loading…</p>}
         {messages !== undefined && visible.length === 0 && <p className="muted center">No messages yet. Say hello.</p>}
-        {visible.map((m) => (
-          <Message key={m.id} m={m} status={m.mine ? statusOf(m, cursor) : null} ctx={ctx} />
+        {visible.map((m, i) => (
+          <Fragment key={m.id}>
+            <DayDivider previous={visible[i - 1]} message={m} />
+            <Message m={m} status={m.mine ? statusOf(m, cursor) : null} ctx={ctx} />
+          </Fragment>
         ))}
-        <div ref={endRef} />
       </div>
+      {unseen && (
+        <button type="button" className="new-messages" onClick={jump}>↓ New messages</button>
+      )}
 
       {isBlocked && <div className="banner">You blocked @{name}. Unblock them from the menu to send messages.</div>}
       <Composer peerId={peerId} disabled={!ready || isBlocked} onError={setError} />

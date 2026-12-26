@@ -30,8 +30,10 @@
 //           leaves this device unencrypted.
 // =============================================================================
 import { api } from '../lib/api.js';
+import { noteArrival, noteRemoval, watchArrivals } from '../lib/arrivals.js';
 import { wrapGroupKey } from '../lib/crypto.js';
 import { identity } from '../lib/keys.js';
+import { keepUnsent, PAGE_SIZE } from '../lib/merge.js';
 import { navigate } from '../lib/router.js';
 import { emitAck } from '../lib/socket.js';
 import { defineSlice, getState, setState } from '../lib/store.js';
@@ -39,7 +41,7 @@ import { refreshPeer } from './direct.js';
 import { buildEnvelopes, decryptGroup, encryptGroup, getGroupKey, ingestEnvelopes, newGroupKey, saveGroupKey } from './group-keys.js';
 import { loadPins, pinReloaders } from './message-extras.js';
 
-defineSlice('groups', { list: [], details: {}, messages: {}, unread: {}, joinRequests: {}, active: null, loadError: null });
+defineSlice('groups', { list: [], details: {}, messages: {}, unread: {}, joinRequests: {}, active: null, loadError: null, more: {} });
 
 const NONE = [];
 const ms = (iso) => (iso ? Date.parse(iso) : null);
@@ -138,7 +140,7 @@ export function dropGroup(groupId) {
 
 // ---- messages -------------------------------------------------------------------------------------
 
-async function toView(groupId, det, m) {
+export async function toView(groupId, det, m) {
   const text = await decryptGroup(groupId, m.epoch, m.ciphertext, m.iv);
   const sender = det?.members.find((x) => x.id === m.from);
   return {
@@ -173,18 +175,22 @@ function mergeIncoming(groupId, view) {
 
 export async function openGroup(groupId) {
   patch((g) => ({ active: groupId, loadError: null, unread: { ...g.unread, [groupId]: 0 } }));
+  const live = watchArrivals(`group:${groupId}`);
   try {
     await refreshGroup(groupId);
     await ensureKeys(groupId);
     await quiet(maybeRekey(groupId));
     await markKey(groupId);
     const det = getState().groups.details[groupId];
-    const { messages } = await api.groups.messages(groupId, { limit: 100 });
+    const { messages } = await api.groups.messages(groupId, { limit: PAGE_SIZE });
     const views = await Promise.all(messages.map((m) => toView(groupId, det, m)));
     if (getState().groups.active !== groupId) return;
-    setMessages(groupId, () => views);
+    setMessages(groupId, (list) => keepUnsent(list, live.apply(views)));
+    patch((g) => ({ more: { ...g.more, [groupId]: messages.length === PAGE_SIZE } }));
   } catch (err) {
-    patch(() => ({ loadError: err.message }));
+    if (getState().groups.active === groupId) patch(() => ({ loadError: err.message }));
+  } finally {
+    live.stop();
   }
 }
 
@@ -198,7 +204,9 @@ export async function sendGroupMessage(groupId, text, opts = {}) {
   const det = getState().groups.details[groupId];
   if (!det) throw new Error('The group is still loading');
   const { epoch } = det.group;
-  const { ciphertext, iv } = await encryptGroup(groupId, epoch, body);
+  const keyTag = epoch;
+  const sealed = opts.sealed?.keyTag === keyTag ? opts.sealed : { keyTag, ...(await encryptGroup(groupId, epoch, body)) };
+  const { ciphertext, iv } = sealed;
   const me = getState().me;
   const local = {
     id: `local:${iv}`,
@@ -213,12 +221,15 @@ export async function sendGroupMessage(groupId, text, opts = {}) {
     expiresAt: null,
     editedAt: null,
     burn: null,
+    ttl: opts.ttlSeconds ?? null,
+    sealed,
     status: 'sending',
     error: null,
   };
   setMessages(groupId, (list) => [...list, local]);
 
   const payload = { groupId, epoch, ciphertext, iv };
+  if (sealed === opts.sealed) payload.retry = true;
   if (opts.ttlSeconds) payload.ttlSeconds = opts.ttlSeconds;
   const ack = await emitAck('group:send', payload);
 
@@ -243,6 +254,7 @@ export async function receiveGroupMessage(m) {
     det = await refreshGroup(groupId).catch(() => det);
     view = await toView(groupId, det, m);
   }
+  noteArrival(`group:${groupId}`, view);
   if (groupId in getState().groups.messages) mergeIncoming(groupId, view);
   if (!view.mine && getState().groups.active !== groupId) {
     patch((g) => ({ unread: { ...g.unread, [groupId]: (g.unread[groupId] ?? 0) + 1 } }));
@@ -256,6 +268,7 @@ export async function receiveGroupEdit(m) {
 }
 
 export function removeGroupMessage(groupId, messageId) {
+  noteRemoval(messageId);
   setMessages(groupId, (list) => list.filter((m) => m.id !== messageId));
 }
 

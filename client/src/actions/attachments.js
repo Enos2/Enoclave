@@ -25,7 +25,11 @@ import { sendTo } from './send.js';
 
 const DAY30 = 2_592_000;
 
+export const NO_BURN = 'Files and voice notes cannot burn after reading. Choose another message type.';
+
 export async function sendAttachment(target, { kind, bytes, name, mime, dur }, opts = {}) {
+  // never send as a permanent message what the person asked to have burned
+  if (opts.burnAfterReadSeconds) throw new Error(NO_BURN);
   const limit = kind === 'voice' ? MAX_VOICE_BYTES : MAX_FILE_BYTES;
   if (bytes.length > limit) throw new Error(`Too large. The limit is ${Math.floor(limit / (1024 * 1024)) + 1} MB.`);
 

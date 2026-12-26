@@ -16,17 +16,20 @@
 //           accept them. An empty list shows a hint.
 // =============================================================================
 import '../actions/chatprefs.js';
+import '../actions/drafts.js';
 import Avatar from '../components/Avatar.jsx';
 import { isMuted, prefKey, splitChats } from '../lib/chatprefs.js';
 import { usePath } from '../lib/router.js';
 import { useStore } from '../lib/store.js';
 
 function Row({ chat, path, unread, presence, pref }) {
+  const draft = useStore((s) => s.drafts.byChat[`direct:${chat.id}`]);
   const muted = isMuted(pref);
   return (
     <a href={`#/chat/${chat.id}`} className={`chat-item${path === `/chat/${chat.id}` ? ' active' : ''}`}>
       <Avatar name={chat.username} />
       <span className="grow">@{chat.username}</span>
+      {draft?.trim() && path !== `/chat/${chat.id}` && <span className="draft-mark">Draft</span>}
       {pref?.pinned && <span title="Pinned" aria-label="Pinned">📌</span>}
       {muted && <span title="Muted" aria-label="Muted">🔕</span>}
       {presence?.online && <span className="dot" title="Online" />}

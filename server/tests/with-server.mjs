@@ -354,46 +354,54 @@ const expected =
         .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
     : suites;
 
-console.log('\n================ RECAP ================');
+// The RECAP goes to the screen AND to the log file, which CI reads it from.
+const say = (line) => {
+  console.log(line);
+  log.write(`${stripAnsi(line)}\n`);
+};
+
+say('\n================ RECAP ================');
 let problems = 0;
 for (const name of expected) {
   const e = entries.get(name);
   if (!e) {
-    console.log(`${red('NOT RUN')}  ${name}`);
+    say(`${red('NOT RUN')}  ${name}`);
     problems += 1;
     continue;
   }
   if (e.passed === null) {
     const o = outcomes.get(name) ?? outcomes.get('run-all.mjs');
-    console.log(`${red('NO RESULT')}  ${name}${o?.timedOut ? ' (timed out)' : ' (crashed or stopped early)'}`);
-    for (const line of e.tail) console.log(`    ${line}`);
+    say(`${red('NO RESULT')}  ${name}${o?.timedOut ? ' (timed out)' : ' (crashed or stopped early)'}`);
+    for (const line of e.tail) say(`    ${line}`);
     problems += 1;
     continue;
   }
   const ok = e.failed === 0;
-  console.log(`${ok ? green('PASS') : red('FAIL')}  ${name.padEnd(11)} ${e.passed} passed, ${e.failed} failed`);
+  say(`${ok ? green('PASS') : red('FAIL')}  ${name.padEnd(11)} ${e.passed} passed, ${e.failed} failed`);
   if (!ok) problems += 1;
 }
 
 const failures = [...entries.entries()].flatMap(([name, e]) => e.failures.map((f) => `[${name}] ${f}`));
 if (failures.length) {
-  console.log('\nFailed checks:');
-  for (const f of failures) console.log(`  ${f}`);
+  say('\nFailed checks:');
+  for (const f of failures) say(`  ${f}`);
 }
 
+const diedEarly = exited; // stop() below sets "exited", so this is read first
+const failed = () => problems > 0 || badExit || diedEarly;
 const badExit = [...outcomes.values()].some((o) => o.code !== 0);
-if (exited) console.log(`\n${red('The server stopped during the run.')}`);
-if (problems > 0 || badExit || exited) {
+if (diedEarly) say(`\n${red('The server stopped during the run.')}`);
+if (failed()) {
   const lines = tail.filter((l) => !l.includes('"msg":"slow query"'));
-  if (lines.length) console.log(`\nServer warnings and errors during the run:\n${lines.slice(-30).join('\n')}`);
-  console.log(`\n${red('Problems found.')} Share this RECAP (the full output is in tests/last-run.log).`);
+  if (lines.length) say(`\nServer warnings and errors during the run:\n${lines.slice(-30).join('\n')}`);
+  say(`\n${red('Problems found.')} Share this RECAP (the full output is in tests/last-run.log).`);
 } else {
-  console.log(`\n${green('All suites passed.')}`);
+  say(`\n${green('All suites passed.')}`);
 }
 
 await stop();
 await new Promise((resolve) => log.end(resolve));
-process.exit(problems > 0 || badExit || exited ? 1 : 0);
+process.exit(failed() ? 1 : 0);
 
 // File: server/tests/with-server.mjs
 // End of file

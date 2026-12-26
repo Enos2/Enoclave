@@ -44,7 +44,7 @@ export default function register({ io, socket, allowed }) {
   socket.on('presence:sync', async (_payload, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     try {
-      if (!allowed(socket)) return reply({ ok: false, error: 'Slow down' });
+      if (!allowed(socket, 'auto')) return reply({ ok: false, error: 'Slow down' });
       socket.emit('presence:snapshot', await snapshotFor(me));
       reply({ ok: true });
     } catch (err) {

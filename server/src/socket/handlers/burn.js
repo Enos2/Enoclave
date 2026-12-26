@@ -33,7 +33,7 @@ export default function register({ io, socket, allowed }) {
   socket.on('message:read', async (payload, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     try {
-      if (!allowed(socket)) return reply({ ok: false, error: 'Slow down' });
+      if (!allowed(socket, 'auto')) return reply({ ok: false, error: 'Slow down' });
       const parsed = readSchema.safeParse(payload);
       if (!parsed.success) return reply({ ok: false, error: 'Invalid request' });
 
@@ -58,7 +58,7 @@ export default function register({ io, socket, allowed }) {
   socket.on('group:read', async (payload, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     try {
-      if (!allowed(socket)) return reply({ ok: false, error: 'Slow down' });
+      if (!allowed(socket, 'auto')) return reply({ ok: false, error: 'Slow down' });
       const parsed = groupReadSchema.safeParse(payload);
       if (!parsed.success) return reply({ ok: false, error: 'Invalid request' });
       const { groupId, id } = parsed.data;

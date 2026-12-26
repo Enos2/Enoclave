@@ -19,7 +19,7 @@
 // =============================================================================
 import { z } from 'zod';
 import { getMembership, listMemberIds } from '../../models/Group.js';
-import { createGroupMessage } from '../../models/GroupMessage.js';
+import { createGroupMessage, findSentGroupMessage } from '../../models/GroupMessage.js';
 import { isAnnouncementOnly } from '../../models/GroupSettings.js';
 import { isUuid, serializeGroupMessage } from '../../utils/serialize.js';
 import { emitToUsers } from '../../utils/realtime.js';
@@ -29,6 +29,7 @@ const base64 = /^[A-Za-z0-9+/=]+$/;
 const groupSendSchema = z
   .object({
     groupId: z.string().refine(isUuid),
+    retry: z.boolean().optional(),
     epoch: z.number().int().min(1),
     ciphertext: z.string().min(1).max(20000).regex(base64),
     iv: z.string().min(16).max(32).regex(base64),
@@ -47,6 +48,12 @@ export default function register({ io, socket, allowed }) {
       const parsed = groupSendSchema.safeParse(payload);
       if (!parsed.success) return reply({ ok: false, error: 'Invalid message' });
       const { groupId, epoch, ciphertext, iv, ttlSeconds, burnAfterReadSeconds } = parsed.data;
+
+      const already = parsed.data.retry && (await findSentGroupMessage({ groupId, fromId: me, iv, ciphertext }));
+      if (already) {
+        socket.emit('group:message', serializeGroupMessage(already));
+        return reply({ ok: true });
+      }
 
       const msg = await createGroupMessage({
         groupId,

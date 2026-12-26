@@ -15,7 +15,7 @@ Purpose : The front page of the repository. Explains what Enoclave is, what it
 A private, end-to-end encrypted web chat. No phone number, no email: just a username and a passphrase.
 
 ## What it does
-- **Chat**: 1-to-1 and groups, encrypted in the browser (ECDH P-256, HKDF, AES-256-GCM); the server stores ciphertext only. Disappearing messages, burn-after-read, self-destruct groups, edits, reactions, pinned and starred messages, polls (optionally anonymous), scheduled messages, announcement-only groups, invite links with admin approval.
+- **Chat**: 1-to-1 and groups, encrypted in the browser (ECDH P-256, HKDF, AES-256-GCM); the server stores ciphertext only. Disappearing messages, burn-after-read, self-destruct groups, edits, reactions, pinned and starred messages, polls (optionally anonymous), older history on demand, retry for unsent messages, scheduled messages, announcement-only groups, invite links with admin approval.
 - **Files and calls**: encrypted files and voice notes (ciphertext only on disk), voice and video calls (WebRTC, with the call setup itself end-to-end encrypted).
 - **Privacy controls**: who can message you (everyone, message requests, contacts only), who can add you to groups, hide from search, reciprocal presence, typing and receipt switches, blocking that cannot be detected, verified contacts with safety numbers.
 - **Account security**: two-factor authentication (TOTP and recovery codes), signed-in devices, a security checkup, data export, account deletion.
