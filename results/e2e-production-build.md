@@ -1,8 +1,8 @@
 # e2e-production-build
 
-- commit: 0311be115f0dcb0f095712b2cea844b1a4e298a5 (master)
-- run: https://github.com/Enos2/Enoclave/actions/runs/51973234592
-- time: 2026-12-26T16:17:57Z
+- commit: a13a4f34b992f1e38b7b66ccf81e61b55d0b904b (master)
+- run: https://github.com/Enos2/Enoclave/actions/runs/52085851673
+- time: 2026-12-27T09:16:19Z
 
 ```
 Install the server dependencies: success
@@ -35,6 +35,8 @@ PASS  restore      3 passed
 PASS  microphone   3 passed
 PASS  sending      3 passed
 PASS  burnfiles    3 passed
+PASS  reconnect    3 passed
+PASS  photometa    2 passed
 
 All scenarios passed.
 ```
