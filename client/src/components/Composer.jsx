@@ -36,6 +36,7 @@ import { setDraft } from '../actions/drafts.js';
 import { clearReply, startReply } from '../actions/reply.js';
 import { describeTtl } from '../lib/chatprefs.js';
 import { asPlainText, encodeReply } from '../lib/payload.js';
+import { withEmoji } from '../lib/shortcodes.js';
 import { restoreText } from '../lib/restore.js';
 import { isSendKey } from '../lib/sendkey.js';
 import { plugins } from '../lib/slots.js';
@@ -100,7 +101,7 @@ export default function Composer({
   }, [reply]);
 
   async function submit() {
-    const typed = asPlainText(text.trim());
+    const typed = withEmoji(asPlainText(text.trim()));
     if (!typed || disabled) return;
     if (typed.length > 3000) {
       onError('Messages are limited to 3000 characters. Please shorten it.');
@@ -136,6 +137,10 @@ export default function Composer({
   }
 
   function onKeyDown(e) {
+    if (e.key === 'Escape' && reply && chatKey) {
+      clearReply(chatKey);
+      return;
+    }
     if (isSendKey(e)) {
       e.preventDefault();
       submit();

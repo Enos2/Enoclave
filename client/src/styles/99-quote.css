@@ -1,0 +1,9 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-quote.css
+   Purpose : The quoted part of a reply is a button, but still looks like a quote.
+============================================================================ */
+button.quote-link { display: flex; flex-direction: column; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; background: transparent; border-width: 0 0 0 3px; border-style: solid; border-radius: 0; }
+
+/* File: client/src/styles/99-quote.css
+   End of file */

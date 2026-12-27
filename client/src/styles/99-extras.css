@@ -1,0 +1,15 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-extras.css
+   Purpose : Code blocks, the "Files and links" list, message text size and the
+             privacy blur.
+============================================================================ */
+.code-block { margin: 4px 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; max-width: 100%; white-space: pre; }
+.shared-items ul { list-style: none; margin: 0; padding: 0 8px; max-height: 30vh; overflow-y: auto; }
+.shared-item { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-textsize="small"] .bubble { font-size: 13px; }
+:root[data-textsize="large"] .bubble { font-size: 18px; }
+:root.away .messages, :root.away nav.chats { filter: blur(8px); }
+
+/* File: client/src/styles/99-extras.css
+   End of file */

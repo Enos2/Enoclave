@@ -9,9 +9,13 @@
 //           (internationalised) address gets a ⚠ and a warning tooltip. A MENTION of a
 //           member of this chat is shown in bold, and with a stronger background when
 //           it mentions the reader. The member names come from the open chat: the
-//           members of a group, or the two people of a direct chat.
+//           members of a group, or the two people of a direct chat. Plain text may also carry *bold*,
+//           _italic_ and `code` marks (lib/format.js),
+//           and ``` fenced code blocks (lib/codeblocks.js).
 // =============================================================================
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
+import { splitBlocks } from '../lib/codeblocks.js';
+import { formatPieces } from '../lib/format.js';
 import { tokenize } from '../lib/richtext.js';
 import { useStore } from '../lib/store.js';
 
@@ -20,9 +24,12 @@ export default function RichText({ text, ctx }) {
   const peer = useStore((s) => (ctx?.kind === 'direct' ? s.direct.peers[ctx.id]?.username : undefined));
   const me = useStore((s) => s.me?.username);
   const names = useMemo(() => (members ? members.map((m) => m.username) : [peer, me].filter(Boolean)), [members, peer, me]);
-  const tokens = useMemo(() => tokenize(text, { names, me }), [text, names, me]);
+  const blocks = useMemo(
+    () => splitBlocks(text).map((b) => (b.code ? b : { ...b, tokens: tokenize(b.text, { names, me }) })),
+    [text, names, me]
+  );
 
-  return tokens.map((t, i) => {
+  const draw = (t, i) => {
     if (t.type === 'link') {
       return (
         <a
@@ -45,8 +52,22 @@ export default function RichText({ text, ctx }) {
         </strong>
       );
     }
-    return <span key={i}>{t.text}</span>;
-  });
+    return (
+      <span key={i}>
+        {formatPieces(t.text).map(({ type: Tag, text: piece }, j) => (Tag === 'plain' ? piece : <Tag key={j}>{piece}</Tag>))}
+      </span>
+    );
+  };
+
+  return blocks.map((b, i) =>
+    b.code ? (
+      <pre key={i} className="code-block">
+        <code>{b.text}</code>
+      </pre>
+    ) : (
+      <Fragment key={i}>{b.tokens.map(draw)}</Fragment>
+    )
+  );
 }
 
 // File: client/src/components/RichText.jsx

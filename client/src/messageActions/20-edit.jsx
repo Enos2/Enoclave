@@ -11,12 +11,12 @@
 //           the new text is encrypted on this device and replaces the old
 //           ciphertext for everyone.
 // =============================================================================
-import { isPlainText } from '../lib/payload.js';
+import { editableText } from '../lib/editable.js';
 
 const WINDOW_MS = 15 * 60 * 1000;
 
 export default function EditAction({ m, ctx, tools }) {
-  if (!ctx.edit || !m.mine || m.undecryptable || m.burn || !isPlainText(m.text) || Date.now() - m.createdAt > WINDOW_MS) return null;
+  if (!ctx.edit || !m.mine || m.undecryptable || m.burn || editableText(m.text) === null || Date.now() - m.createdAt > WINDOW_MS) return null;
   return (
     <button type="button" className="menu-item" onClick={tools.beginEdit}>
       ✎ Edit

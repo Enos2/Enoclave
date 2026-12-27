@@ -13,17 +13,20 @@ export function useStickyScroll(newest) {
   const listRef = useRef(null);
   const atBottom = useRef(true);
   const [unseen, setUnseen] = useState(false);
+  const [away, setAway] = useState(false); // scrolled up, with or without new messages
 
   function jump() {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
     atBottom.current = true;
+    setAway(false);
     setUnseen(false);
   }
 
   function onScroll() {
     const el = listRef.current;
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR;
+    setAway(!atBottom.current);
     if (atBottom.current) setUnseen(false);
   }
 
@@ -33,7 +36,7 @@ export function useStickyScroll(newest) {
     else setUnseen(true);
   }, [newest?.id]);
 
-  return { listRef, onScroll, unseen, jump };
+  return { listRef, onScroll, unseen, away, jump };
 }
 
 // File: client/src/lib/stickyscroll.js

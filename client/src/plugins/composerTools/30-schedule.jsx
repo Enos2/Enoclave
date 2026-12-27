@@ -19,8 +19,10 @@
 //           instead of triggering the message box's own submit.
 // =============================================================================
 import { useState } from 'react';
+import { clearReply } from '../../actions/reply.js';
 import { scheduleMessage } from '../../actions/scheduled.js';
-import { asPlainText } from '../../lib/payload.js';
+import { asPlainText, encodeReply } from '../../lib/payload.js';
+import { getState } from '../../lib/store.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const localInput = (ms) => {
@@ -53,7 +55,10 @@ export default function Schedule({ ctx, disabled, onError, text, clear, opts }) 
     }
     setBusy(true);
     try {
-      await scheduleMessage(ctx.id, body, at, opts);
+      const chatKey = `${ctx.kind}:${ctx.id}`;
+      const reply = getState().reply.byChat[chatKey]; // a reply stays a reply when sent later
+      await scheduleMessage(ctx.id, reply ? encodeReply({ text: body, re: reply }) : body, at, opts);
+      if (reply) clearReply(chatKey);
       clear();
       setOpen(false);
       setWhen('');

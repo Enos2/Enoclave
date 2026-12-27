@@ -6,6 +6,7 @@
 // =============================================================================
 import { useEffect, useState } from 'react';
 import { sendAttachment } from '../../actions/attachments.js';
+import FilePreview from '../../components/FilePreview.jsx';
 import { MAX_FILE_BYTES, safeMime } from '../../lib/payload.js';
 
 const size = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
@@ -60,7 +61,7 @@ export default function PasteAndDrop({ ctx, disabled, onError, opts }) {
     <span className="paste-tray">
       {files.map((f, i) => (
         <span key={i} className="small">
-          📄 {f.name} ({size(f.size)})
+          <FilePreview file={f} /> {f.name} ({size(f.size)})
         </span>
       ))}
       <button type="button" className="tool-send" onClick={send} disabled={busy || disabled}>

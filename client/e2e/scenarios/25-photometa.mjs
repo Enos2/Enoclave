@@ -38,6 +38,20 @@ export async function run(t) {
     if (got.text.includes('GPS-SECRET')) throw new Error('the location data arrived');
     if (got.width !== 20 || got.height !== 40) throw new Error(`the picture is ${got.width}x${got.height}`);
   });
+  await t.step('real PNG and WebP pictures still open after cleaning', async () => {
+    const sizes = await alice.page.evaluate(async () => {
+      const { stripPhotoMetadata } = await import('/src/lib/photometa.js');
+      const canvas = Object.assign(document.createElement('canvas'), { width: 30, height: 10 });
+      canvas.getContext('2d').fillRect(0, 0, 5, 5);
+      return Promise.all(['image/png', 'image/webp'].map(async (type) => {
+        const bytes = new Uint8Array(await (await new Promise((r) => canvas.toBlob(r, type))).arrayBuffer());
+        const picture = await createImageBitmap(new Blob([stripPhotoMetadata(bytes)], { type }));
+        return `${picture.width}x${picture.height}`;
+      }));
+    }).catch((err) => (/dynamically imported module/.test(err.message) ? null : Promise.reject(err)));
+    // the production build has no source files to import: the unit tests cover it there
+    if (sizes && sizes.join() !== '30x10,30x10') throw new Error(`got ${sizes}`);
+  });
 }
 
 // File: client/e2e/scenarios/25-photometa.mjs

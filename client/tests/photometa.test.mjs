@@ -29,6 +29,23 @@ test('the rotation is kept, and nothing else of the Exif block', () => {
   assert.deepEqual(stripPhotoMetadata(out), out);
 });
 
+test('PNG loses its text and Exif chunks and anything after the end', () => {
+  const chunk = (type, body) => [0, 0, 0, body.length, ...text(type), ...body, 1, 2, 3, 4];
+  const head = [0x89, ...text('PNG\r\n'), 0x1a, 10];
+  const png = new Uint8Array([...head, ...chunk('IHDR', [1]), ...chunk('tEXt', text('GPS-HERE')), ...chunk('eXIf', [7]), ...chunk('IDAT', [9]), ...chunk('IEND', []), 5, 5]);
+  assert.deepEqual([...stripPhotoMetadata(png)], [...head, ...chunk('IHDR', [1]), ...chunk('IDAT', [9]), ...chunk('IEND', [])]);
+});
+
+test('WebP loses its Exif and XMP chunks, and its flags and size are corrected', () => {
+  const chunk = (type, body) => [...text(type), body.length, 0, 0, 0, ...body, ...(body.length % 2 ? [0] : [])];
+  const file = (...chunks) => {
+    const data = [...text('WEBP'), ...chunks.flat()];
+    return new Uint8Array([...text('RIFF'), data.length, 0, 0, 0, ...data]);
+  };
+  const input = file(chunk('VP8X', [0x1c, 0]), chunk('VP8 ', [9]), chunk('EXIF', text('GPS-HERE')), chunk('XMP ', [1]));
+  assert.deepEqual([...stripPhotoMetadata(input)], [...file(chunk('VP8X', [0x10, 0]), chunk('VP8 ', [9]))]);
+});
+
 test('other files and damaged JPEGs are left alone', () => {
   for (const bytes of [new Uint8Array([1, 2, 3]), photo.subarray(0, 20)]) assert.equal(stripPhotoMetadata(bytes), bytes);
 });

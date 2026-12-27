@@ -11,6 +11,7 @@
 //           is highlighted.
 // =============================================================================
 import '../actions/chatprefs.js';
+import { nameMatches } from '../lib/chatfilter.js';
 import '../actions/drafts.js';
 import Avatar from '../components/Avatar.jsx';
 import { isMuted, prefKey, splitChats } from '../lib/chatprefs.js';
@@ -19,7 +20,9 @@ import { useStore } from '../lib/store.js';
 
 function Row({ group, path, unread, pref }) {
   const draft = useStore((s) => s.drafts.byChat[`group:${group.id}`]);
+  const q = useStore((s) => s.chatfilter.q);
   const muted = isMuted(pref);
+  if (!nameMatches(group.name, q)) return null;
   return (
     <a href={`#/group/${group.id}`} className={`chat-item${path === `/group/${group.id}` ? ' active' : ''}`}>
       <Avatar name={group.name} />

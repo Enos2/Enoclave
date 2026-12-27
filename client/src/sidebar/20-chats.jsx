@@ -16,6 +16,7 @@
 //           accept them. An empty list shows a hint.
 // =============================================================================
 import '../actions/chatprefs.js';
+import { nameMatches } from '../lib/chatfilter.js';
 import '../actions/drafts.js';
 import Avatar from '../components/Avatar.jsx';
 import { isMuted, prefKey, splitChats } from '../lib/chatprefs.js';
@@ -24,7 +25,9 @@ import { useStore } from '../lib/store.js';
 
 function Row({ chat, path, unread, presence, pref }) {
   const draft = useStore((s) => s.drafts.byChat[`direct:${chat.id}`]);
+  const q = useStore((s) => s.chatfilter.q);
   const muted = isMuted(pref);
+  if (!nameMatches(chat.username, q)) return null;
   return (
     <a href={`#/chat/${chat.id}`} className={`chat-item${path === `/chat/${chat.id}` ? ' active' : ''}`}>
       <Avatar name={chat.username} />

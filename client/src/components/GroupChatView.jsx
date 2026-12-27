@@ -62,7 +62,7 @@ export default function GroupChatView({ groupId }) {
 
   const visible = useMemo(() => (messages ?? []).filter((m) => !m.expiresAt || m.expiresAt > now), [messages, now]);
 
-  const { listRef, onScroll, unseen, jump } = useStickyScroll(visible[visible.length - 1]);
+  const { listRef, onScroll, unseen, away, jump } = useStickyScroll(visible[visible.length - 1]);
 
   const send = (text, opts) => (opts?.burnAfterReadSeconds ? sendGroupBurn(groupId, text, opts) : sendGroupMessage(groupId, text, opts));
 
@@ -113,8 +113,8 @@ export default function GroupChatView({ groupId }) {
           </Fragment>
         ))}
       </div>
-      {unseen && (
-        <button type="button" className="new-messages" onClick={jump}>↓ New messages</button>
+      {(unseen || away) && (
+        <button type="button" className="new-messages" onClick={jump}>{unseen ? '↓ New messages' : '↓ Latest'}</button>
       )}
 
       <Composer

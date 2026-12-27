@@ -1,0 +1,10 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-filter.css
+   Purpose : The "Filter your chats" box above the lists.
+============================================================================ */
+.chat-filter { padding: 4px 8px; }
+.chat-filter input { width: 100%; }
+
+/* File: client/src/styles/99-filter.css
+   End of file */

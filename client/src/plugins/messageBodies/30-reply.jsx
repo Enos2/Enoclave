@@ -10,17 +10,40 @@
 //           only what the sender wrote into it - the app does not look the original
 //           message up - so it is a convenience, not proof of what was said.
 // =============================================================================
+import { loadOlder } from '../../actions/history.js';
 import RichText from '../../components/RichText.jsx';
+import { findOlder } from '../../lib/findolder.js';
+import { getState } from '../../lib/store.js';
 
 export const kind = 'reply';
 
 export default function ReplyBody({ p, ctx }) {
+  async function showOriginal() {
+    const slice = ctx.kind === 'group' ? 'groups' : 'direct';
+    try {
+      const el = await findOlder({
+        find: () => document.getElementById(`m-${p.re.id}`),
+        canLoad: () => getState()[slice].more[ctx.id],
+        load: () => loadOlder(ctx.kind, ctx.id),
+      });
+      if (!el) {
+        ctx.setError('The original message is no longer available.');
+        return;
+      }
+      el.scrollIntoView({ block: 'center' });
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 1600);
+    } catch (err) {
+      ctx.setError(err.message);
+    }
+  }
+
   return (
     <div className="reply-body">
-      <blockquote className="quote">
+      <button type="button" className="quote quote-link" onClick={showOriginal} title="Show the original message">
         <strong>{p.re.who ? `@${p.re.who}` : 'An earlier message'}</strong>
         <span>{p.re.preview}</span>
-      </blockquote>
+      </button>
       <span className="text">
         <RichText text={p.text} ctx={ctx} />
       </span>

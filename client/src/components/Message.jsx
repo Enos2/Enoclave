@@ -21,6 +21,7 @@
 //           the id "m-<message id>", which the in-chat search uses to scroll to it.
 //           ctx describes the open chat (see components/ChatView.jsx).
 // =============================================================================
+import { editableText, withEditedText } from '../lib/editable.js';
 import { useEffect, useRef, useState } from 'react';
 import { decodePayload } from '../lib/payload.js';
 import { messageActions, messageExtras, plugins } from '../lib/slots.js';
@@ -53,7 +54,8 @@ function Body({ m, ctx }) {
 }
 
 function EditBox({ m, ctx, done }) {
-  const [text, setText] = useState(m.text);
+  const original = editableText(m.text) ?? '';
+  const [text, setText] = useState(original);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -61,7 +63,7 @@ function EditBox({ m, ctx, done }) {
     setBusy(true);
     setError('');
     try {
-      await ctx.edit(m, text);
+      await ctx.edit(m, withEditedText(m.text, text));
       done();
     } catch (err) {
       setError(err.message);
@@ -81,7 +83,7 @@ function EditBox({ m, ctx, done }) {
         disabled={busy}
       />
       <div className="row">
-        <button type="button" onClick={save} disabled={busy || !text.trim() || text.trim() === m.text}>Save</button>
+        <button type="button" onClick={save} disabled={busy || !text.trim() || text.trim() === original}>Save</button>
         <button type="button" className="ghost" onClick={done} disabled={busy}>Cancel</button>
       </div>
       {error && <p className="error small">{error}</p>}

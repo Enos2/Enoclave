@@ -83,7 +83,7 @@ export default function ChatView({ peerId }) {
 
   const visible = useMemo(() => (messages ?? []).filter((m) => !m.expiresAt || m.expiresAt > now), [messages, now]);
 
-  const { listRef, onScroll, unseen, jump } = useStickyScroll(visible[visible.length - 1]);
+  const { listRef, onScroll, unseen, away, jump } = useStickyScroll(visible[visible.length - 1]);
 
   const run = (fn, confirmText) => async () => {
     if (menuRef.current) menuRef.current.open = false;
@@ -151,8 +151,8 @@ export default function ChatView({ peerId }) {
           </Fragment>
         ))}
       </div>
-      {unseen && (
-        <button type="button" className="new-messages" onClick={jump}>↓ New messages</button>
+      {(unseen || away) && (
+        <button type="button" className="new-messages" onClick={jump}>{unseen ? '↓ New messages' : '↓ Latest'}</button>
       )}
 
       {isBlocked && <div className="banner">You blocked @{name}. Unblock them from the menu to send messages.</div>}

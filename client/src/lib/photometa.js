@@ -1,11 +1,13 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
 // File    : client/src/lib/photometa.js
-// Purpose : Removes location and camera details from a JPEG before it is encrypted: the Exif
+// Purpose : Removes location and camera details from JPEG, PNG and WebP pictures before they
+//           are encrypted. PNG loses its Exif, text and time chunks, WebP its Exif and
+//           XMP chunks. From a JPEG go the Exif
 //           and XMP (APP1), IPTC (APP13) and comment segments, and anything appended after the
 //           end of the picture (motion-photo video, extra frames). The picture data is not
 //           re-compressed. Only the rotation flag is kept, so photos do not arrive sideways.
-//           Anything that is not a well-formed JPEG is returned unchanged.
+//           Anything that is not one of these, or is damaged, is returned unchanged.
 // =============================================================================
 const DROP = new Set([0xe1, 0xed, 0xfe]);
 
@@ -37,7 +39,48 @@ const onlyOrientation = (value) => new Uint8Array([
   0, 0, 0, 0,
 ]);
 
+const ascii = (bytes, from, to) => String.fromCharCode(...bytes.subarray(from, to));
+const u32 = (bytes, at, little) => new DataView(bytes.buffer, bytes.byteOffset + at, 4).getUint32(0, little);
+
+// PNG: drop the text, time and Exif chunks, and anything after the IEND chunk.
+function stripPng(bytes) {
+  const parts = [bytes.subarray(0, 8)];
+  for (let at = 8; at + 12 <= bytes.length; ) {
+    const end = at + 12 + u32(bytes, at, false);
+    if (end > bytes.length) return bytes;
+    const type = ascii(bytes, at + 4, at + 8);
+    if (!['eXIf', 'tEXt', 'zTXt', 'iTXt', 'tIME'].includes(type)) parts.push(bytes.subarray(at, end));
+    if (type === 'IEND') return join(parts);
+    at = end;
+  }
+  return bytes;
+}
+
+// WebP (a RIFF file): drop the EXIF and XMP chunks, clear their flags, fix the size.
+function stripWebp(bytes) {
+  const total = 8 + u32(bytes, 4, true);
+  if (total > bytes.length) return bytes;
+  const parts = [bytes.slice(0, 12)];
+  for (let at = 12; at + 8 <= total; ) {
+    const size = u32(bytes, at + 4, true);
+    const end = at + 8 + size + (size % 2); // chunks are padded to an even length
+    if (end > total) return bytes;
+    const type = ascii(bytes, at, at + 4);
+    if (type !== 'EXIF' && type !== 'XMP ') {
+      const chunk = bytes.slice(at, end);
+      if (type === 'VP8X') chunk[8] &= ~0x0c;
+      parts.push(chunk);
+    }
+    at = end;
+  }
+  const out = join(parts);
+  new DataView(out.buffer).setUint32(4, out.length - 8, true);
+  return out;
+}
+
 export function stripPhotoMetadata(bytes) {
+  if (ascii(bytes, 0, 8) === '\x89PNG\r\n\x1a\n') return stripPng(bytes);
+  if (bytes.length >= 12 && ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 12) === 'WEBP') return stripWebp(bytes);
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes;
   const parts = [bytes.subarray(0, 2)];
   let turned = 1;
