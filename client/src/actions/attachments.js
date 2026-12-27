@@ -17,6 +17,7 @@
 //           key from the message and returns the bytes (an error if the file
 //           expired - 404 - or cannot be decrypted).
 // =============================================================================
+import { stripPhotoMetadata } from '../lib/photometa.js';
 import { api } from '../lib/api.js';
 import { fromB64, toB64 } from '../lib/crypto.js';
 import { decryptFile, encryptFile } from '../lib/filecrypto.js';
@@ -31,6 +32,8 @@ export async function sendAttachment(target, { kind, bytes, name, mime, dur }, o
   // never send as a permanent message what the person asked to have burned
   if (opts.burnAfterReadSeconds) throw new Error(NO_BURN);
   const limit = kind === 'voice' ? MAX_VOICE_BYTES : MAX_FILE_BYTES;
+  // photos carry the place they were taken: remove it before anything leaves this device
+  if (kind !== 'voice') bytes = stripPhotoMetadata(bytes);
   if (bytes.length > limit) throw new Error(`Too large. The limit is ${Math.floor(limit / (1024 * 1024)) + 1} MB.`);
 
   const { ciphertext, key, iv } = await encryptFile(bytes);
