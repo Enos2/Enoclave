@@ -1,8 +1,8 @@
 # e2e-dev-server
 
-- commit: 0001dd58d12e8d935f70770af180458de2e4c786 (master)
-- run: https://github.com/Enos2/Enoclave/actions/runs/52086805414
-- time: 2026-12-27T09:24:47Z
+- commit: 02f32f45d1ad6e2c497dc55b1ecf9bbcddb9cc66 (master)
+- run: https://github.com/Enos2/Enoclave/actions/runs/52145455843
+- time: 2026-12-27T17:42:26Z
 
 ```
 Install the server dependencies: success
@@ -36,7 +36,14 @@ PASS  microphone   3 passed
 PASS  sending      3 passed
 PASS  burnfiles    3 passed
 PASS  reconnect    3 passed
-PASS  photometa    2 passed
+PASS  photometa    3 passed
+PASS  quote        2 passed
+PASS  filter       2 passed
+PASS  compose      4 passed
+PASS  format       3 passed
+PASS  schedulereply 4 passed
+PASS  editreply    2 passed
+PASS  extras       3 passed
 
 All scenarios passed.
 ```
