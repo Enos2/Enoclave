@@ -11,9 +11,11 @@
 //           it mentions the reader. The member names come from the open chat: the
 //           members of a group, or the two people of a direct chat. Plain text may also carry *bold*,
 //           _italic_ and `code` marks (lib/format.js),
-//           and ``` fenced code blocks (lib/codeblocks.js).
+//           and ``` fenced code blocks (lib/codeblocks.js) and ||spoiler|| parts.
 // =============================================================================
 import { Fragment, useMemo } from 'react';
+import CodeBlock from './CodeBlock.jsx';
+import Spoiler from './Spoiler.jsx';
 import { splitBlocks } from '../lib/codeblocks.js';
 import { formatPieces } from '../lib/format.js';
 import { tokenize } from '../lib/richtext.js';
@@ -54,16 +56,17 @@ export default function RichText({ text, ctx }) {
     }
     return (
       <span key={i}>
-        {formatPieces(t.text).map(({ type: Tag, text: piece }, j) => (Tag === 'plain' ? piece : <Tag key={j}>{piece}</Tag>))}
+        {formatPieces(t.text).map(({ type: Tag, text: piece }, j) => {
+          if (Tag === 'plain') return piece;
+          return Tag === 'spoiler' ? <Spoiler key={j}>{piece}</Spoiler> : <Tag key={j}>{piece}</Tag>;
+        })}
       </span>
     );
   };
 
   return blocks.map((b, i) =>
     b.code ? (
-      <pre key={i} className="code-block">
-        <code>{b.text}</code>
-      </pre>
+      <CodeBlock key={i} text={b.text} />
     ) : (
       <Fragment key={i}>{b.tokens.map(draw)}</Fragment>
     )

@@ -5,6 +5,10 @@
              privacy blur.
 ============================================================================ */
 .code-block { margin: 4px 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; max-width: 100%; white-space: pre; }
+.code-wrap { display: flex; flex-direction: column; align-items: flex-end; }
+.code-wrap .code-block { align-self: stretch; }
+button.spoiler { border: 0; padding: 0 4px; font: inherit; cursor: pointer; }
+.spoiler.shown { border-bottom: 1px dashed var(--line); }
 .shared-items ul { list-style: none; margin: 0; padding: 0 8px; max-height: 30vh; overflow-y: auto; }
 .shared-item { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-textsize="small"] .bubble { font-size: 13px; }

@@ -1,0 +1,11 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-phrases.css
+   Purpose : Saved phrases, in Settings and above the message box.
+============================================================================ */
+.phrase-tool { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.phrase-list { list-style: none; padding: 0; }
+.phrase-list li { display: flex; justify-content: space-between; gap: 12px; }
+
+/* File: client/src/styles/99-phrases.css
+   End of file */

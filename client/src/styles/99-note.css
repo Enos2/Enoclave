@@ -1,0 +1,10 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-note.css
+   Purpose : The private note under the chat header.
+============================================================================ */
+.private-note { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 0 8px; }
+.private-note textarea { width: 100%; }
+
+/* File: client/src/styles/99-note.css
+   End of file */

@@ -13,6 +13,7 @@
 // =============================================================================
 import { useEffect, useRef, useState } from 'react';
 import { previewOf } from '../lib/payload.js';
+import { hideSpoilers } from '../lib/spoiler.js';
 import { useStore } from '../lib/store.js';
 
 export default function Announcer({ ctx }) {
@@ -34,7 +35,7 @@ export default function Announcer({ ctx }) {
     seen.current = last.id;
     if (last.mine) return;
     const who = ctx.kind === 'group' ? last.fromName ?? 'Someone' : peerName ?? 'Them';
-    setText(`${who}: ${last.undecryptable ? 'a message that cannot be decrypted' : previewOf(last.text)}`);
+    setText(`${who}: ${last.undecryptable ? 'a message that cannot be decrypted' : hideSpoilers(previewOf(last.text))}`);
   }, [last, ctx.ready, ctx.kind, peerName]);
 
   return (

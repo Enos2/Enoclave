@@ -1,0 +1,12 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-date.css
+   Purpose : "Go to date" and the list of keyboard shortcuts.
+============================================================================ */
+.go-to-date { display: flex; align-items: center; gap: 8px; padding: 0 8px; }
+.shortcut-list > div { display: flex; gap: 12px; }
+.shortcut-list dt { min-width: 10em; font-weight: 700; }
+.shortcut-list dd { margin: 0; }
+
+/* File: client/src/styles/99-date.css
+   End of file */

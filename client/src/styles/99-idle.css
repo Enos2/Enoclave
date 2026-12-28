@@ -1,0 +1,9 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-idle.css
+   Purpose : The blur after a while without activity.
+============================================================================ */
+:root.idle .messages, :root.idle nav.chats { filter: blur(8px); }
+
+/* File: client/src/styles/99-idle.css
+   End of file */

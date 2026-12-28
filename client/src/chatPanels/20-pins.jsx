@@ -11,6 +11,7 @@
 // =============================================================================
 import { useEffect, useState } from 'react';
 import { previewOf } from '../lib/payload.js';
+import { hideSpoilers } from '../lib/spoiler.js';
 import { useStore } from '../lib/store.js';
 
 const NONE = [];
@@ -34,7 +35,7 @@ export default function Pins({ ctx }) {
   }, [pins, ctx]);
 
   if (!pins.length) return null;
-  const label = (id) => (texts[id] === undefined ? '…' : texts[id] === null ? '🔒 cannot be decrypted' : short(previewOf(texts[id])));
+  const label = (id) => (texts[id] === undefined ? '…' : texts[id] === null ? '🔒 cannot be decrypted' : short(hideSpoilers(previewOf(texts[id]))));
 
   return (
     <div className="pins-bar">

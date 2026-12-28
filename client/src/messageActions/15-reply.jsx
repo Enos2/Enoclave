@@ -11,6 +11,7 @@
 // =============================================================================
 import { startReply } from '../actions/reply.js';
 import { previewOf } from '../lib/payload.js';
+import { hideSpoilers } from '../lib/spoiler.js';
 import { useStore } from '../lib/store.js';
 
 export default function ReplyAction({ m, ctx, tools }) {
@@ -25,7 +26,7 @@ export default function ReplyAction({ m, ctx, tools }) {
       className="menu-item"
       onClick={() => {
         tools.close();
-        startReply(ctx.key, { id: m.id, who: who ?? '', preview: previewOf(m.text) });
+        startReply(ctx.key, { id: m.id, who: who ?? '', preview: hideSpoilers(previewOf(m.text)) });
       }}
     >
       ↩ Reply

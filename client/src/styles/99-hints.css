@@ -1,0 +1,9 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-hints.css
+   Purpose : The hints above the message box.
+============================================================================ */
+.compose-hints { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* File: client/src/styles/99-hints.css
+   End of file */

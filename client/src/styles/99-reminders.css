@@ -1,0 +1,10 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-reminders.css
+   Purpose : The "Remind me" row in a message menu and the reminder banner.
+============================================================================ */
+.remind-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 10px; font-size: 13px; }
+.reminder { display: flex; align-items: center; gap: 12px; margin: 4px 8px; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 6px; }
+
+/* File: client/src/styles/99-reminders.css
+   End of file */
