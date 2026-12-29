@@ -1,0 +1,12 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-allsearch.css
+   Purpose : The search across all chats; blurred like the chats when you are away.
+============================================================================ */
+.all-search { padding: 4px 8px; }
+.all-search input { width: 100%; }
+.all-search ul { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; }
+:root.away .all-search ul, :root.idle .all-search ul { filter: blur(8px); }
+
+/* File: client/src/styles/99-allsearch.css
+   End of file */

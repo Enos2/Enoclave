@@ -1,0 +1,10 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-appearance.css
+   Purpose : Compact message spacing.
+============================================================================ */
+:root.compact .messages { gap: 2px; }
+:root.compact .bubble { padding-top: 3px; padding-bottom: 3px; }
+
+/* File: client/src/styles/99-appearance.css
+   End of file */

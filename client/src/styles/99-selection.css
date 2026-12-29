@@ -1,0 +1,10 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-selection.css
+   Purpose : The selection bar and the outline of selected messages.
+============================================================================ */
+.selection-bar { display: flex; align-items: center; gap: 12px; padding: 4px 8px; }
+.msg.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* File: client/src/styles/99-selection.css
+   End of file */

@@ -17,6 +17,7 @@ Purpose : What changed after commit 261bf08, what to watch when deploying it,
 - Replies can be edited
 - Code blocks, emoji shortcodes and a "Files and links" list per chat
 - Settings for message text size and a privacy blur
+- ||Spoilers||, a Copy button on code blocks, and Ctrl+K to jump to a chat
 - *bold*, _italic_ and `code` in messages; Escape cancels a reply
 - A character counter near the limit, picture previews before sending, and a
   "Latest" button after scrolling up
@@ -27,6 +28,12 @@ Purpose : What changed after commit 261bf08, what to watch when deploying it,
 - A setting for whether Enter sends
 - Location and camera details are removed from JPEG, PNG and WebP pictures
   before sending (not from HEIC or video files)
+- Go to date, a shortcuts list, link-tracking removal and a card-number warning
+- Password button, blur after inactivity, saved phrases, private notes
+- Read aloud, chat summary, reminders, a new-message sound, Ctrl+F search
+- A button that deletes notes and preferences from the device
+- Search across opened chats, a quick calculator, accent colour and compact spacing
+- Select several messages and copy them; coin, dice and date-and-time buttons
 
 ## Fixed
 - The server test runner reported failure when every suite passed
@@ -44,10 +51,11 @@ Purpose : What changed after commit 261bf08, what to watch when deploying it,
 Deploy the server before the web app: a retry now sends a `retry` flag that the
 old server refuses.
 
-## How it was checked (2026-12-26, one local machine, not CI)
-All 15 server suites, 109 unit tests and all 32 browser scenarios passed
-(the first 21 also against the production build). The browser was a substitute Chromium build with a fake
-microphone. Not checked: a real phone or a real microphone.
+## How it was checked (one local machine, not CI)
+128 unit tests and all 44 browser scenarios passed on the development server.
+The browser was a substitute Chromium build with a fake microphone. Server code
+is unchanged since the server suites last passed. Not checked: a real phone, a
+real microphone or real sound output.
 
 <!-- File: docs/CHANGES.md -->
 <!-- End of file -->
