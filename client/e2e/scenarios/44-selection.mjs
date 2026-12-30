@@ -25,6 +25,7 @@ export async function run(t) {
     if (!copied.includes(`first-${t.tag}`) || !copied.includes(`second-${t.tag}`)) throw new Error(copied);
   });
   await t.step('the dice button writes a roll', async () => {
+    await alice.page.getByRole('button', { name: 'More tools' }).click();
     await alice.page.getByRole('button', { name: 'Roll a die' }).click();
     const value = await alice.page.getByLabel('Message', { exact: true }).inputValue();
     if (!/^🎲 [1-6]$/.test(value)) throw new Error(value);

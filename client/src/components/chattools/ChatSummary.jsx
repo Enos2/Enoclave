@@ -1,11 +1,11 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
-// File    : client/src/chatPanels/43-summary.jsx
+// File    : client/src/components/chattools/ChatSummary.jsx
 // Purpose : "Chat summary": counts for the messages on screen, worked out on this device.
 // =============================================================================
 import { useState } from 'react';
-import { useStore } from '../lib/store.js';
-import { summarize } from '../lib/summary.js';
+import { useStore } from '../../lib/store.js';
+import { summarize } from '../../lib/summary.js';
 
 export default function ChatSummary({ ctx }) {
   const [open, setOpen] = useState(false);
@@ -26,5 +26,5 @@ export default function ChatSummary({ ctx }) {
   );
 }
 
-// File: client/src/chatPanels/43-summary.jsx
+// File: client/src/components/chattools/ChatSummary.jsx
 // End of file

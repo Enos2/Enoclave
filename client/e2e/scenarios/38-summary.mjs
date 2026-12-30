@@ -16,6 +16,7 @@ export async function run(t) {
     await alice.startChatWith(bob.name);
     await alice.send(text);
     await alice.page.locator('.msg', { hasText: text }).locator('[title="Sent"], [title="Delivered"]').waitFor();
+    await alice.page.getByRole('button', { name: 'Chat tools' }).click();
     await alice.page.getByRole('button', { name: 'Chat summary' }).click();
     await alice.page.locator('.summary-line', { hasText: '1 messages (1 from you' }).waitFor();
   });

@@ -1,6 +1,6 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
-// File    : client/src/plugins/composerTools/58-chance.jsx
+// File    : client/src/components/moretools/ChanceTool.jsx
 // Purpose : Buttons that put a coin flip or a dice roll into the message box.
 // =============================================================================
 import { coin, die } from '../../lib/chance.js';
@@ -14,5 +14,5 @@ export default function ChanceTool({ disabled, insert }) {
   );
 }
 
-// File: client/src/plugins/composerTools/58-chance.jsx
+// File: client/src/components/moretools/ChanceTool.jsx
 // End of file

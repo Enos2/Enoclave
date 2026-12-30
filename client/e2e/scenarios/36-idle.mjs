@@ -13,6 +13,7 @@ export async function run(t) {
   await t.step('the key button inserts a password', async () => {
     await Promise.all([alice.register(), bob.register()]);
     await alice.startChatWith(bob.name);
+    await alice.page.getByRole('button', { name: 'More tools' }).click();
     await alice.page.getByRole('button', { name: 'Insert a strong password' }).click();
     const value = await alice.page.getByLabel('Message', { exact: true }).inputValue();
     if (value.length !== 20) throw new Error(`got ${value.length} characters`);

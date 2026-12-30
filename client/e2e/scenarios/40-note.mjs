@@ -16,10 +16,12 @@ export async function run(t) {
     await alice.startChatWith(bob.name);
     await alice.send(`hi-${t.tag}`);
     await alice.page.locator('nav.chats a.chat-item', { hasText: bob.name }).waitFor();
+    await alice.page.getByRole('button', { name: 'Chat tools' }).click();
     await alice.page.getByRole('button', { name: 'Private note' }).click();
     await alice.page.getByLabel('Private note').last().fill(note);
     await alice.page.reload();
     await alice.openChat(bob.name);
+    await alice.page.getByRole('button', { name: 'Chat tools' }).click();
     await alice.page.getByRole('button', { name: 'Private note' }).click();
     const value = await alice.page.locator('textarea[aria-label="Private note"]').inputValue();
     if (value !== note) throw new Error(`the note holds "${value}"`);

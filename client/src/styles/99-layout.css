@@ -1,0 +1,16 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-layout.css
+   Purpose : Keeps the message box wide: the tool buttons get a line of their own.
+             Also the "Chat tools" area under the header.
+============================================================================ */
+.composer .composer-tools { flex: 1 0 100%; }
+.composer textarea { min-width: 8rem; }
+.chat-tools { padding: 2px 12px; }
+.chat-tools-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 16px; padding: 4px 0; }
+.chat-tools-body > div { padding: 0; }
+/* narrow screens: the message type gets its own line, so Send stays beside the box */
+@media (max-width: 600px) { form.composer select { flex: 1 0 100%; max-width: none; } }
+
+/* File: client/src/styles/99-layout.css
+   End of file */

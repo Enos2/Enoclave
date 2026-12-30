@@ -1,6 +1,6 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
-// File    : client/src/plugins/composerTools/55-password.jsx
+// File    : client/src/components/moretools/PasswordTool.jsx
 // Purpose : The 🔑 button: puts a strong random password into the message box, to share
 //           securely (best as a burn-after-reading message).
 // =============================================================================
@@ -14,5 +14,5 @@ export default function PasswordTool({ disabled, insert }) {
   );
 }
 
-// File: client/src/plugins/composerTools/55-password.jsx
+// File: client/src/components/moretools/PasswordTool.jsx
 // End of file

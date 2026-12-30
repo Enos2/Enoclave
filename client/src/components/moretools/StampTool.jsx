@@ -1,6 +1,6 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
-// File    : client/src/plugins/composerTools/59-stamp.jsx
+// File    : client/src/components/moretools/StampTool.jsx
 // Purpose : Puts the date, time and time zone into the message box.
 // =============================================================================
 import { timeStamp } from '../../lib/stamp.js';
@@ -13,5 +13,5 @@ export default function StampTool({ disabled, insert }) {
   );
 }
 
-// File: client/src/plugins/composerTools/59-stamp.jsx
+// File: client/src/components/moretools/StampTool.jsx
 // End of file

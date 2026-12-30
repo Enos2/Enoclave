@@ -1,12 +1,12 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
-// File    : client/src/chatPanels/42-shared.jsx
+// File    : client/src/components/chattools/SharedItems.jsx
 // Purpose : "Files and links": a list of what was shared among the messages on screen.
 //           Choosing one jumps to its message. Everything is worked out on this device.
 // =============================================================================
 import { useState } from 'react';
-import { sharedItems } from '../lib/shared.js';
-import { useStore } from '../lib/store.js';
+import { sharedItems } from '../../lib/shared.js';
+import { useStore } from '../../lib/store.js';
 
 export default function SharedItems({ ctx }) {
   const [open, setOpen] = useState(false);
@@ -39,5 +39,5 @@ export default function SharedItems({ ctx }) {
   );
 }
 
-// File: client/src/chatPanels/42-shared.jsx
+// File: client/src/components/chattools/SharedItems.jsx
 // End of file

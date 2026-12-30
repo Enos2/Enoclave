@@ -1,13 +1,13 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
-// File    : client/src/chatPanels/44-date.jsx
+// File    : client/src/components/chattools/GoToDate.jsx
 // Purpose : "Go to date": pick a day and jump to its first message, loading older messages
 //           as needed (at most 20 pages).
 // =============================================================================
 import { useState } from 'react';
-import { loadOlder } from '../actions/history.js';
-import { firstFrom, mayBeEarlier, startOfDate } from '../lib/bydate.js';
-import { getState } from '../lib/store.js';
+import { loadOlder } from '../../actions/history.js';
+import { firstFrom, mayBeEarlier, startOfDate } from '../../lib/bydate.js';
+import { getState } from '../../lib/store.js';
 
 export default function GoToDate({ ctx }) {
   const [open, setOpen] = useState(false);
@@ -45,5 +45,5 @@ export default function GoToDate({ ctx }) {
   );
 }
 
-// File: client/src/chatPanels/44-date.jsx
+// File: client/src/components/chattools/GoToDate.jsx
 // End of file

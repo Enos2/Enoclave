@@ -1,12 +1,12 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
-// File    : client/src/chatPanels/46-note.jsx
+// File    : client/src/components/chattools/PrivateNote.jsx
 // Purpose : "Private note" under the chat header: write something to remember about this
 //           person or group. Only this device sees it.
 // =============================================================================
 import { useState } from 'react';
-import { loadNote, MAX_NOTE, noteKey, saveNote } from '../lib/notes.js';
-import { useStore } from '../lib/store.js';
+import { loadNote, MAX_NOTE, noteKey, saveNote } from '../../lib/notes.js';
+import { useStore } from '../../lib/store.js';
 
 export default function PrivateNote({ ctx }) {
   const me = useStore((s) => s.me?.id);
@@ -34,5 +34,5 @@ export default function PrivateNote({ ctx }) {
   );
 }
 
-// File: client/src/chatPanels/46-note.jsx
+// File: client/src/components/chattools/PrivateNote.jsx
 // End of file

@@ -14,6 +14,7 @@ export async function run(t) {
     await Promise.all([alice.register(), bob.register()]);
     await alice.startChatWith(bob.name);
     await alice.send(`today-${t.tag}`);
+    await alice.page.getByRole('button', { name: 'Chat tools' }).click();
     await alice.page.getByRole('button', { name: 'Go to date' }).click();
     await alice.page.locator('input[type="date"]').fill('2099-01-01');
     await alice.page.getByText('no messages on or after that day').waitFor();

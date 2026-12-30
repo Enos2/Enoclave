@@ -21,6 +21,7 @@ export async function run(t) {
     await bob.bubble('🔥').waitFor();
   });
   await t.step('the link is listed', async () => {
+    await bob.page.getByRole('button', { name: 'Chat tools' }).click();
     await bob.page.getByRole('button', { name: 'Files and links' }).click();
     await bob.page.locator('.shared-item', { hasText: link }).waitFor();
   });
