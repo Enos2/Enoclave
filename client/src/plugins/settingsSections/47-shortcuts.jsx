@@ -3,6 +3,7 @@
 // File    : client/src/plugins/settingsSections/47-shortcuts.jsx
 // Purpose : Settings: the list of keyboard shortcuts.
 // =============================================================================
+import Section from '../../components/Section.jsx';
 const SHORTCUTS = [
   ['Ctrl or Cmd + K', 'Filter your chats; Enter opens the first one'],
   ['Alt + ↓ / ↑', 'Next or previous chat'],
@@ -12,8 +13,7 @@ const SHORTCUTS = [
 
 export default function ShortcutsSection() {
   return (
-    <section className="card-section">
-      <h2>Keyboard shortcuts</h2>
+    <Section title="Keyboard shortcuts">
       <dl className="shortcut-list">
         {SHORTCUTS.map(([keys, what]) => (
           <div key={keys}>
@@ -22,7 +22,7 @@ export default function ShortcutsSection() {
           </div>
         ))}
       </dl>
-    </section>
+    </Section>
   );
 }
 

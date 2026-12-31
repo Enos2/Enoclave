@@ -3,6 +3,7 @@
 // File    : client/src/plugins/settingsSections/49-phrases.jsx
 // Purpose : Settings: add and remove saved phrases.
 // =============================================================================
+import Section from '../../components/Section.jsx';
 import { useState } from 'react';
 import { addPhrase, loadPhrases, MAX_PHRASES, savePhrases } from '../../lib/phrases.js';
 
@@ -16,8 +17,7 @@ export default function PhrasesSection() {
   }
 
   return (
-    <section className="card-section">
-      <h2>Saved phrases</h2>
+    <Section title="Saved phrases">
       <p className="muted small">Kept unencrypted on this device, so do not save secrets here.</p>
       <ul className="phrase-list">
         {list.map((phrase) => (
@@ -31,7 +31,7 @@ export default function PhrasesSection() {
       <button type="button" disabled={!text.trim() || list.length >= MAX_PHRASES} onClick={() => { keep(addPhrase(list, text)); setText(''); }}>
         Save phrase
       </button>
-    </section>
+    </Section>
   );
 }
 

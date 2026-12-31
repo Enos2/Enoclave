@@ -3,6 +3,7 @@
 // File    : client/src/plugins/settingsSections/46-display.jsx
 // Purpose : Settings: message text size and the privacy blur.
 // =============================================================================
+import Section from '../../components/Section.jsx';
 import { useState } from 'react';
 import { blurWhenAway, setBlurWhenAway, setTextSize, textSize } from '../../lib/display.js';
 
@@ -11,8 +12,7 @@ export default function DisplaySection() {
   const [blur, setBlur] = useState(blurWhenAway);
 
   return (
-    <section className="card-section">
-      <h2>Reading and privacy</h2>
+    <Section title="Reading and privacy">
       <label className="check-row">
         Message text size
         <select value={size} onChange={(e) => { setTextSize(e.target.value); setSize(e.target.value); }}>
@@ -26,7 +26,7 @@ export default function DisplaySection() {
         Blur chats when I switch away
       </label>
       <p className="muted small">The blur hides text from people looking over your shoulder. It does not stop screenshots.</p>
-    </section>
+    </Section>
   );
 }
 

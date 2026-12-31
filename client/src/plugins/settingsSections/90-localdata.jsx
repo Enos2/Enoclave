@@ -1,8 +1,9 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
-// File    : client/src/plugins/settingsSections/51-localdata.jsx
+// File    : client/src/plugins/settingsSections/90-localdata.jsx
 // Purpose : Settings: delete notes, saved phrases and display choices from this device.
 // =============================================================================
+import Section from '../../components/Section.jsx';
 import { useState } from 'react';
 import { clearExtras } from '../../lib/localdata.js';
 
@@ -21,16 +22,15 @@ export default function LocalDataSection() {
   }
 
   return (
-    <section className="card-section">
-      <h2>On this device</h2>
+    <Section title="On this device">
       <p className="muted small">Private notes, saved phrases and reading choices are kept unencrypted in this browser.</p>
       <button type="button" onClick={armed ? clear : () => setArmed(true)}>
         {armed ? 'Yes, delete them' : 'Delete notes and preferences'}
       </button>
       {result && <p className="small" role="status">{result}</p>}
-    </section>
+    </Section>
   );
 }
 
-// File: client/src/plugins/settingsSections/51-localdata.jsx
+// File: client/src/plugins/settingsSections/90-localdata.jsx
 // End of file

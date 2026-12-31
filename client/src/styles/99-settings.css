@@ -1,0 +1,9 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-settings.css
+   Purpose : A checkbox or radio button and its label sit together on the left.
+============================================================================ */
+.toggle { justify-content: flex-start; }
+
+/* File: client/src/styles/99-settings.css
+   End of file */

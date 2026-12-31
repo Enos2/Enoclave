@@ -3,6 +3,7 @@
 // File    : client/src/plugins/settingsSections/48-idle.jsx
 // Purpose : Settings: blur chats after a while without activity.
 // =============================================================================
+import Section from '../../components/Section.jsx';
 import { useState } from 'react';
 import { idleSeconds, setIdleSeconds } from '../../lib/idle.js';
 
@@ -16,8 +17,7 @@ export default function IdleSection() {
   }
 
   return (
-    <section className="card-section">
-      <h2>When you step away</h2>
+    <Section title="When you step away">
       <label className="check-row">
         Blur chats after
         <select value={seconds} onChange={change}>
@@ -28,7 +28,7 @@ export default function IdleSection() {
         </select>
       </label>
       <p className="muted small">Move the mouse, tap or press a key to see them again. This does not sign you out.</p>
-    </section>
+    </Section>
   );
 }
 

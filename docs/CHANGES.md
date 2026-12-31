@@ -36,6 +36,7 @@ Purpose : What changed after commit 261bf08, what to watch when deploying it,
 - Select several messages and copy them; coin, dice and date-and-time buttons
 
 ## Fixed
+- Settings: labels sit beside their checkboxes; no second "Appearance" heading
 - Too many buttons above the message box: the less used ones are behind ➕
 - The tool buttons squeezed the message box to a few characters wide
 - The server test runner reported failure when every suite passed
@@ -54,7 +55,7 @@ Deploy the server before the web app: a retry now sends a `retry` flag that the
 old server refuses.
 
 ## How it was checked (one local machine, not CI)
-128 unit tests and all 45 browser scenarios passed on the development server.
+128 unit tests and all 46 browser scenarios passed on the development server.
 The browser was a substitute Chromium build with a fake microphone. Server code
 is unchanged since the server suites last passed. Not checked: a real phone, a
 real microphone or real sound output.

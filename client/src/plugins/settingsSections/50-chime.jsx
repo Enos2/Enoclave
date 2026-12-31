@@ -3,6 +3,7 @@
 // File    : client/src/plugins/settingsSections/50-chime.jsx
 // Purpose : Settings: turn the new-message sound on or off, and try it.
 // =============================================================================
+import Section from '../../components/Section.jsx';
 import { useState } from 'react';
 import { chimeOn, playChime, setChime } from '../../lib/chime.js';
 
@@ -16,13 +17,12 @@ export default function ChimeSection() {
   }
 
   return (
-    <section className="card-section">
-      <h2>Sound</h2>
+    <Section title="Sound">
       <label className="check-row">
         <input type="checkbox" checked={on} onChange={change} /> Play a sound for new messages
       </label>
       <p className="muted small">For the chat you have open, while you are in another window. Muted chats stay silent.</p>
-    </section>
+    </Section>
   );
 }
 
