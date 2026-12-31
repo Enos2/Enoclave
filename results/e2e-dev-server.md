@@ -1,8 +1,8 @@
 # e2e-dev-server
 
-- commit: 3606578c11d6e8a59d796692fe28a827b52c71be (master)
-- run: https://github.com/Enos2/Enoclave/actions/runs/52744786303
-- time: 2026-12-30T12:06:57Z
+- commit: c7d490da5065311dc0a4917548595c18a8b41a7a (master)
+- run: https://github.com/Enos2/Enoclave/actions/runs/52929784656
+- time: 2026-12-31T08:26:56Z
 
 ```
 Install the server dependencies: success
@@ -57,6 +57,7 @@ PASS  localdata    2 passed
 PASS  allsearch    3 passed
 PASS  selection    2 passed
 PASS  layout       1 passed
+PASS  settings     1 passed
 
 All scenarios passed.
 ```
