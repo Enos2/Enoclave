@@ -1,8 +1,8 @@
 # e2e-production-build
 
-- commit: aa22883aef94b07dd70924b7210a6c1e5cbfc120 (master)
-- run: https://github.com/Enos2/Enoclave/actions/runs/53116858964
-- time: 2027-01-01T09:17:47Z
+- commit: e13461a19ac3193f651b5958c03c450ce74adc08 (master)
+- run: https://github.com/Enos2/Enoclave/actions/runs/53202288244
+- time: 2027-01-01T21:39:52Z
 
 ```
 Install the server dependencies: success
@@ -30,7 +30,7 @@ PASS  loading      4 passed
 PASS  duplicates   3 passed
 PASS  details      2 passed
 PASS  shortcuts    2 passed
-PASS  unsaved      2 passed
+PASS  unsaved      3 passed
 PASS  restore      3 passed
 PASS  microphone   3 passed
 PASS  sending      3 passed
@@ -58,7 +58,8 @@ PASS  allsearch    3 passed
 PASS  selection    2 passed
 PASS  layout       1 passed
 PASS  settings     1 passed
-PASS  privacy      3 passed
+PASS  privacy      4 passed
+PASS  farback      3 passed
 
 All scenarios passed.
 ```
