@@ -1,7 +1,7 @@
 // =============================================================================
 // Project : Enoclave - private, end-to-end encrypted web chat
 // File    : client/src/lib/photometa.js
-// Purpose : Removes location and camera details from JPEG, PNG and WebP pictures before they
+// Purpose : Removes location and camera details from JPEG, PNG and WebP pictures (HEIC and video: lib/isometa.js) before they
 //           are encrypted. PNG loses its Exif, text and time chunks, WebP its Exif and
 //           XMP chunks. From a JPEG go the Exif
 //           and XMP (APP1), IPTC (APP13) and comment segments, and anything appended after the
@@ -9,6 +9,7 @@
 //           re-compressed. Only the rotation flag is kept, so photos do not arrive sideways.
 //           Anything that is not one of these, or is damaged, is returned unchanged.
 // =============================================================================
+import { isIsoMedia, stripIsoMetadata } from './isometa.js';
 const DROP = new Set([0xe1, 0xed, 0xfe]);
 
 // The Exif orientation (1-8) of an APP1 segment, or 1 if it says nothing usable.
@@ -79,6 +80,7 @@ function stripWebp(bytes) {
 }
 
 export function stripPhotoMetadata(bytes) {
+  if (isIsoMedia(bytes)) return stripIsoMetadata(bytes); // HEIC, AVIF, MP4, MOV
   if (ascii(bytes, 0, 8) === '\x89PNG\r\n\x1a\n') return stripPng(bytes);
   if (bytes.length >= 12 && ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 12) === 'WEBP') return stripWebp(bytes);
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes;

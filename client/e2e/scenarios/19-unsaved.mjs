@@ -25,6 +25,17 @@ export async function run(t) {
     await alice.page.getByLabel('Message', { exact: true }).fill('');
     if (await asks()) throw new Error('still warned after clearing');
   });
+  await t.step('a pasted file that has not been sent also brings it', async () => {
+    await alice.page.getByLabel('Message', { exact: true }).evaluate((el) => {
+      const data = new DataTransfer();
+      data.items.add(new File(['x'], 'waiting.txt', { type: 'text/plain' }));
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await alice.page.locator('.paste-tray').waitFor();
+    if (!(await asks())) throw new Error('no warning for the waiting file');
+    await alice.page.getByRole('button', { name: 'Discard', exact: true }).click();
+    if (await asks()) throw new Error('still warned after discarding');
+  });
 }
 
 // File: client/e2e/scenarios/19-unsaved.mjs

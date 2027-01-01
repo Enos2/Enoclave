@@ -35,7 +35,22 @@ export async function run(t) {
     if (quote.includes(`burning-${t.tag}`)) throw new Error('the reply quotes the burning text');
     await alice.page.getByRole('button', { name: 'Cancel reply' }).click();
   }, { soft: true });
+  await t.step('the blur covers the Starred page', async () => {
+    await alice.page.evaluate(() => document.documentElement.classList.remove('away'));
+    await alice.menuAction(`ending`, 'Star');
+    await alice.page.evaluate(() => { window.location.hash = '#/starred'; });
+    await alice.page.locator('.starred-item .text').first().waitFor();
+    const filter = await alice.page.evaluate(() => {
+      document.documentElement.classList.add('away');
+      return getComputedStyle(document.querySelector('.starred-item .text')).filter;
+    });
+    await alice.page.evaluate(() => document.documentElement.classList.remove('away'));
+    await alice.openChat(bob.name);
+    if (!filter.includes('blur')) throw new Error(`not blurred: ${filter}`);
+  }, { soft: true });
   await t.step('the blur covers search results and the message box', async () => {
+    await alice.page.getByRole('button', { name: 'Search in this chat' }).click();
+    await alice.page.getByLabel('Search messages').fill('ending');
     const blurred = await alice.page.evaluate(() => {
       document.documentElement.classList.add('away');
       return ['.search-hits', '.composer textarea'].map((s) => getComputedStyle(document.querySelector(s)).filter);

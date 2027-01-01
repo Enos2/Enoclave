@@ -10,7 +10,6 @@ Purpose : The complete reference for the Enoclave backend, written for the
 # Enoclave API reference
 
 ## Conventions
-
 - Base URL `http://localhost:5000`; all HTTP paths start with `/api`. JSON in, JSON out. Errors are `{ "error": "message" }`.
 - Authentication is the **httpOnly cookie** set by register/login. Send `credentials: 'include'` on every `fetch`; use `withCredentials: true` for Socket.IO.
 - Every `POST`, `PUT` and `DELETE` must carry an `Origin` header equal to the server's `CLIENT_ORIGIN` (browsers do this automatically from the allowed origin).
@@ -19,9 +18,8 @@ Purpose : The complete reference for the Enoclave backend, written for the
 - Every response has `X-Request-Id`; quote it in bug reports.
 
 ## Auth `/api/auth`
-
 | Method + path | Body | Result |
-| --- | --- | --- |
+|---|---|---|
 | POST `/register` | `{username, password, publicKey}` | 201 `{user}`; sets cookie |
 | POST `/login` | `{username, password}` | `{user}`; 403 if suspended `{permanent, until}`; 429 lockout |
 | GET `/me` | | `{user:{id,username,publicKey,isAdmin}}` |
@@ -29,17 +27,15 @@ Purpose : The complete reference for the Enoclave backend, written for the
 | POST `/logout-all` | | revokes every session |
 
 ## Users `/api/users`
-
 | GET `/search?q=` | 2-24 chars `[a-z0-9_]` | `{users:[{id,username}]}` |
-| --- | --- | --- |
+|---|---|---|
 | GET `/:id/key` | | `{user:{id,username,publicKey}}` |
 | PUT `/me/key` | `{publicKey, password}` | rotates key; flags your groups for rekey |
 | DELETE `/me` | `{password}` | deletes the account and its data |
 
 ## Messages (1-to-1) `/api/messages` (sending is over the socket)
-
 | GET `/` | | `{conversations:[{id,username}]}` |
-| --- | --- | --- |
+|---|---|---|
 | GET `/:userId?limit=` | | `{messages:[{id,from,to,ciphertext,iv,createdAt,expiresAt,burnAfterReadSeconds}]}` |
 | DELETE `/item/:id` | | sender unsends for both |
 | DELETE `/:userId` | | clears the chat for both |
@@ -51,24 +47,21 @@ Sending the same `iv` and `ciphertext` again with `retry: true` stores nothing n
 Socket limits per connection and 10 seconds: 30 messages sent; separately, 120 receipt, delivery, read and presence events.
 
 ## Sessions `/api/sessions`
-
 | GET `/` | | `{sessions:[{id,device,createdAt,lastSeenAt,expiresAt,current}]}` |
-| --- | --- | --- |
+|---|---|---|
 | GET `/events` | | last 50 security events |
 | DELETE `/:id` | | revoke one (cuts its sockets) |
 | DELETE `/` | | revoke all others |
 
 ## Contacts `/api/contacts` and Blocks `/api/blocks`
-
 | GET `/` | | list |
-| --- | --- | --- |
+|---|---|---|
 | POST `/` | `{userId}` | add / block (blocking also removes the contact) |
 | DELETE `/:id` | | remove / unblock |
 
 ## Groups `/api/groups`
-
 | GET `/` | | my groups `{id,name,role,epoch,needsRekey,memberCount}` |
-| --- | --- | --- |
+|---|---|---|
 | POST `/` | `{name, members[], envelopes[{userId,wrappedKey,iv}]}` | create; envelopes must cover exactly you + members |
 | GET `/:id` | | group + members with public keys |
 | PUT `/:id` | `{name}` | rename (admin) |
@@ -82,9 +75,8 @@ Socket limits per connection and 10 seconds: 30 messages sent; separately, 120 r
 | DELETE `/:id/messages/:messageId` | | sender or admin |
 
 ## Invites and join requests (`/api`)
-
 | POST `/groups/:id/invites` | `{ttlSeconds 60-604800, maxUses 1-50}` | `{invite, token}`; token shown **once** (put it in the URL fragment `#`) |
-| --- | --- | --- |
+|---|---|---|
 | GET `/groups/:id/invites` / DELETE `.../:inviteId` | | list / revoke (admin) |
 | POST `/invites/preview` | `{token}` | `{group:{name,memberCount}, alreadyMember}` |
 | POST `/invites/redeem` | `{token}` | `{status: pending\|member, groupId}`; invalid links are all 404 |
@@ -93,15 +85,13 @@ Socket limits per connection and 10 seconds: 30 messages sent; separately, 120 r
 | DELETE `/groups/:id/join-requests/:userId` | | deny |
 
 ## Self-destruct rooms `/api/rooms`
-
 | GET `/:id` | | `{room:{expiresAt, serverTime}}` |
 |---|---|---|
 | PUT `/:id/lifespan` | `{lifespanSeconds: 10..2592000 \| null}` | admin sets/clears |
 
 ## Files `/api/files` (ciphertext only; the file key travels inside an encrypted message)
-
 | POST `/init` | `{kind: file\|voice, sizeBytes, recipientId \| groupId, ttlSeconds?}` | `{file:{id,expiresAt,uploadPath}}` |
-| --- | --- | --- |
+|---|---|---|
 | PUT `/:id/content` | raw bytes, `Content-Type: application/octet-stream`, exact size | `{ok}` |
 | GET `/:id/link` | | `{url, expiresAt}` valid 60 s, bound to you |
 | GET `/:id/download?e=&s=` | | the ciphertext |
@@ -109,16 +99,14 @@ Socket limits per connection and 10 seconds: 30 messages sent; separately, 120 r
 Limits: file 25 MB, voice 10 MB, 500 MB per user.
 
 ## Settings `/api/settings`, Receipts `/api/receipts`
-
 | GET/PUT `/api/settings` | `{showPresence?, showTyping?, readReceipts?, status?: available\|focus\|away}` | reciprocal privacy toggles |
-| --- | --- | --- |
+|---|---|---|
 | GET `/api/receipts/direct/:peerId` | | `{mine, theirs}` read-up-to times |
 | GET `/api/receipts/group/:id` | | `{members:[{userId,lastReadAt}]}` |
 
 ## Reports `/api/reports`, Admin `/api/admin`
-
 | POST `/api/reports` | `{type: user\|message\|group_message, targetUserId \| messageId, reason, note?, evidence?}` | 201; 409 duplicate |
-| --- | --- | --- |
+|---|---|---|
 | GET `/api/reports/mine` | | my reports and their status |
 | GET `/api/admin/reports?status=&flagged=&before=&limit=` | | admin only (404 otherwise) |
 | GET `/api/admin/reports/:id` | | evidence: server snapshot + reporter text (unverified) |
@@ -129,11 +117,9 @@ Limits: file 25 MB, voice 10 MB, 500 MB per user.
 | GET `/api/admin/actions` | | audit trail |
 
 ## Health
-
 `GET /api/health` liveness. `GET /api/ready` readiness (503 if the database is down or shutting down).
 
 ## Realtime (Socket.IO)
-
 Connect with `withCredentials: true`, **register listeners before connecting**.
 
 **Client -> server** (all answer through the ack callback with `{ok}` or `{ok:false,error}`):

@@ -2,7 +2,8 @@
 // Project : Enoclave - private, end-to-end encrypted web chat
 // File    : client/src/plugins/composerTools/15-paste.jsx
 // Purpose : Paste or drag files into an open chat. Nothing is ever sent by itself: each file
-//           is listed with its size and needs a press of Send. Pasting plain text is untouched.
+//           is listed with its size and needs a press of Send. Pasting plain text is untouched. While files wait,
+//           reloading or closing the tab asks for confirmation.
 // =============================================================================
 import { useEffect, useState } from 'react';
 import { sendAttachment } from '../../actions/attachments.js';
@@ -39,6 +40,17 @@ export default function PasteAndDrop({ ctx, disabled, onError, opts }) {
       window.removeEventListener('dragover', onOver);
     };
   }, [disabled, onError]);
+
+  useEffect(() => {
+    if (!files.length) return undefined;
+    // a file waiting to be sent would be lost on reload: ask first
+    const ask = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [files.length]);
 
   async function send() {
     setBusy(true);
