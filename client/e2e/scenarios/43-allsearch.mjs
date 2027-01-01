@@ -17,7 +17,7 @@ export async function run(t) {
     await alice.send(`a ${word} here`);
     await alice.page.locator('.msg', { hasText: word }).locator('[title="Sent"], [title="Delivered"]').waitFor();
     await alice.page.evaluate(() => { window.location.hash = '#/settings'; });
-    await alice.page.getByLabel('Search all chats').fill(word);
+    await alice.page.getByLabel('Filter your chats').fill(word);
     await alice.page.locator('.all-hit', { hasText: word }).click();
     await alice.bubble(word).waitFor();
   });

@@ -1,0 +1,10 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-privacy.css
+   Purpose : The privacy blur (switched away, or idle) covers everything else that
+             shows message text or notes, not only the chat and the chat list.
+============================================================================ */
+:root:is(.away, .idle) :is(.pins-bar, .search-hits, .shared-items, .private-note textarea, .reply-bar, .composer textarea) { filter: blur(8px); }
+
+/* File: client/src/styles/99-privacy.css
+   End of file */

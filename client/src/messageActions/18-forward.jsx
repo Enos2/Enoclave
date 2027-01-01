@@ -12,7 +12,7 @@ import { forwardableText } from '../lib/forwardutil.js';
 
 export default function ForwardAction({ m, tools }) {
   const text = m.undecryptable ? null : forwardableText(m.text);
-  if (!text) return null;
+  if (!text || m.burn) return null; // forwarding would make a permanent copy
   return (
     <button
       type="button"

@@ -7,6 +7,7 @@ Purpose : What changed after commit 261bf08, what to watch when deploying it,
 # Changes
 
 ## New
+
 - Load older messages, and day dividers between messages
 - Try again or discard a message that was not sent
 - A "New messages" button that keeps your place while reading back
@@ -18,7 +19,7 @@ Purpose : What changed after commit 261bf08, what to watch when deploying it,
 - Code blocks, emoji shortcodes and a "Files and links" list per chat
 - Settings for message text size and a privacy blur
 - ||Spoilers||, a Copy button on code blocks, and Ctrl+K to jump to a chat
-- *bold*, _italic_ and `code` in messages; Escape cancels a reply
+- *bold*, *italic* and `code` in messages; Escape cancels a reply
 - A character counter near the limit, picture previews before sending, and a
   "Latest" button after scrolling up
 - Alt + Up / Down to switch chats
@@ -36,6 +37,10 @@ Purpose : What changed after commit 261bf08, what to watch when deploying it,
 - Select several messages and copy them; coin, dice and date-and-time buttons
 
 ## Fixed
+
+- Spoilers showed in chat search and on the Starred page; burn messages could
+  be copied, forwarded or quoted into permanent ones; the privacy blur missed pins, search results, notes and drafts
+- Three search boxes in the sidebar: filtering and message search share one
 - Settings: labels sit beside their checkboxes; no second "Appearance" heading
 - Too many buttons above the message box: the less used ones are behind ➕
 - The tool buttons squeezed the message box to a few characters wide
@@ -51,11 +56,13 @@ Purpose : What changed after commit 261bf08, what to watch when deploying it,
 - The microphone could stay on after a double click or leaving the chat
 
 ## Deploying
+
 Deploy the server before the web app: a retry now sends a `retry` flag that the
 old server refuses.
 
 ## How it was checked (one local machine, not CI)
-128 unit tests and all 46 browser scenarios passed on the development server.
+
+128 unit tests and all 47 browser scenarios passed on the development server.
 The browser was a substitute Chromium build with a fake microphone. Server code
 is unchanged since the server suites last passed. Not checked: a real phone, a
 real microphone or real sound output.

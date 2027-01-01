@@ -39,7 +39,7 @@ export default function ChatFilter() {
         value={q}
         onChange={(e) => setChatFilter(e.target.value)}
         onKeyDown={onKeyDown}
-        placeholder="Filter your chats…"
+        placeholder="Filter chats or find messages…"
         aria-label="Filter your chats"
         autoComplete="off"
       />

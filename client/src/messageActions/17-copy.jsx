@@ -7,7 +7,7 @@
 import { decodePayload } from '../lib/payload.js';
 
 export default function CopyAction({ m, ctx, tools }) {
-  if (m.undecryptable) return null;
+  if (m.undecryptable || m.burn) return null; // a burning message must not outlive itself
   const p = decodePayload(m.text);
   if (p.kind !== 'text' && p.kind !== 'reply') return null;
 

@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadOlder } from '../actions/history.js';
 import { searchMessages } from '../lib/search.js';
+import { hideSpoilers } from '../lib/spoiler.js';
 import { getState, useStore } from '../lib/store.js';
 
 const MAX_PAGES = 20; // at most 2000 older messages per press
@@ -51,7 +52,7 @@ export default function ChatSearch({ ctx }) {
   const results = useMemo(
     () =>
       open
-        ? searchMessages(messages ?? [], q, { nameOf: (m) => (m.mine ? 'You' : ctx.kind === 'group' ? m.fromName ?? 'Former member' : peerName ?? 'Them') })
+        ? searchMessages((messages ?? []).map((m) => ({ ...m, text: hideSpoilers(m.text) })), q, { nameOf: (m) => (m.mine ? 'You' : ctx.kind === 'group' ? m.fromName ?? 'Former member' : peerName ?? 'Them') })
         : [],
     [open, messages, q, ctx.kind, peerName]
   );

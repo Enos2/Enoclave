@@ -27,11 +27,12 @@ import PageHeader from '../components/PageHeader.jsx';
 import { api } from '../lib/api.js';
 import { decryptFrom } from '../lib/keys.js';
 import { previewOf } from '../lib/payload.js';
+import { hideSpoilers } from '../lib/spoiler.js';
 import { useStore } from '../lib/store.js';
 
 export const route = { path: '/starred', nav: { label: 'Starred', order: 30 } };
 
-const show = (raw) => (raw === null ? null : previewOf(raw));
+const show = (raw) => (raw === null ? null : hideSpoilers(previewOf(raw)));
 
 async function describe({ kind, message: m }, meId, groups) {
   if (kind === 'direct') {

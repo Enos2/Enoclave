@@ -26,7 +26,7 @@ export default function ReplyAction({ m, ctx, tools }) {
       className="menu-item"
       onClick={() => {
         tools.close();
-        startReply(ctx.key, { id: m.id, who: who ?? '', preview: hideSpoilers(previewOf(m.text)) });
+        startReply(ctx.key, { id: m.id, who: who ?? '', preview: m.burn ? '🔥 Burn-after-reading message' : hideSpoilers(previewOf(m.text)) });
       }}
     >
       ↩ Reply
