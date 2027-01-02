@@ -19,6 +19,7 @@ import Section from '../../components/Section.jsx';
 import { api } from '../../lib/api.js';
 import { describeError } from '../../lib/describe.js';
 import { kvDelete } from '../../lib/keystore.js';
+import { clearUser } from '../../lib/localdata.js';
 import { useStore } from '../../lib/store.js';
 
 export default function Delete() {
@@ -36,6 +37,11 @@ export default function Delete() {
     try {
       await api.users.remove(password);
       await kvDelete(`identity:${me.id}`).catch(() => {});
+      try {
+        clearUser(me.id);
+      } catch {
+        // storage is blocked: nothing was saved there
+      }
       signOutLocal('Your account was deleted.');
     } catch (err) {
       setError(describeError(err));

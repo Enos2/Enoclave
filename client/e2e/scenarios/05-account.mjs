@@ -149,12 +149,18 @@ export async function run(t) {
     soft
   );
   await t.step('the account can be deleted and can no longer log in', async () => {
+    // something this account saved on the device, which must go with it
+    await alice.page.evaluate(() => { window.location.hash = '#/settings'; });
+    await alice.page.getByLabel('New phrase').fill('bye for now');
+    await alice.page.getByRole('button', { name: 'Save phrase' }).click();
     await alice.go('Security');
     const card = alice.section('Delete my account');
     await card.getByLabel(/Type your username/).fill(alice.name);
     await card.getByLabel('Passphrase', { exact: true }).fill(alice.password);
     await card.getByRole('button', { name: 'Delete my account', exact: true }).click();
     await alice.page.getByText('Your account was deleted.').waitFor();
+    const left = await alice.page.evaluate(() => Object.keys(localStorage).filter((k) => /^enoclave\.(phrases|note|reminders)/.test(k)));
+    if (left.length) throw new Error(`left behind: ${left}`);
     await alice.fillLogin(alice.name, alice.password);
     await alice.page.getByText('Wrong username, passphrase or code.').waitFor();
   });

@@ -31,7 +31,7 @@ export async function run(t) {
     await alice.page.evaluate(() => { window.location.hash = '#/settings'; });
     await alice.page.getByLabel('Accent colour').selectOption('violet');
     await alice.page.getByLabel('Compact messages').check();
-    await alice.page.locator('html.compact[style*="#8b5cf6"]').waitFor();
+    await alice.page.locator('html.compact[data-accent="violet"]').waitFor();
   });
 }
 

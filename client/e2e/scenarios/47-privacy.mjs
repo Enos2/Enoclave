@@ -35,6 +35,15 @@ export async function run(t) {
     if (quote.includes(`burning-${t.tag}`)) throw new Error('the reply quotes the burning text');
     await alice.page.getByRole('button', { name: 'Cancel reply' }).click();
   }, { soft: true });
+  await t.step('a code block in a burn message has no Copy button', async () => {
+    await alice.page.getByLabel('Message type').selectOption('burn:60');
+    await alice.send(`\`\`\`\nfuse-${t.tag}\n\`\`\``);
+    const bubble = alice.msg(`fuse-${t.tag}`);
+    await bubble.locator('.code-block').waitFor();
+    const shown = await bubble.getByRole('button', { name: 'Copy' }).isVisible();
+    await alice.page.getByLabel('Message type').selectOption('');
+    if (shown) throw new Error('Copy is offered');
+  }, { soft: true });
   await t.step('the blur covers the Starred page', async () => {
     await alice.page.evaluate(() => document.documentElement.classList.remove('away'));
     await alice.menuAction(`ending`, 'Star');

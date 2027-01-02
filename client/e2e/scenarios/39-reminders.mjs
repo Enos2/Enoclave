@@ -18,6 +18,9 @@ export async function run(t) {
     await alice.page.locator('.msg', { hasText: text }).locator('[title="Sent"], [title="Delivered"]').waitFor();
     await alice.page.clock.install();
     await alice.menuAction(text, '10 minutes');
+    await alice.page.reload();
+    await alice.openChat(bob.name);
+    await alice.bubble(text).waitFor();
   });
   await t.step('ten minutes later the reminder opens the chat', async () => {
     await alice.page.evaluate(() => { window.location.hash = '#/settings'; });

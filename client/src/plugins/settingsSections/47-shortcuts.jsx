@@ -6,6 +6,7 @@
 import Section from '../../components/Section.jsx';
 const SHORTCUTS = [
   ['Ctrl or Cmd + K', 'Filter your chats; Enter opens the first one'],
+  ['Ctrl or Cmd + F', 'Search the open chat'],
   ['Alt + ↓ / ↑', 'Next or previous chat'],
   ['Shift + Enter', 'New line in a message'],
   ['Escape', 'Cancel a reply or clear the filter'],

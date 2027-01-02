@@ -5,12 +5,17 @@
 //           at that message.
 // =============================================================================
 import { useEffect, useState } from 'react';
-import { dropReminder, dueReminders, nextDue } from '../lib/reminders.js';
+import { dropReminder, dueReminders, loadReminders, nextDue } from '../lib/reminders.js';
 import { useStore } from '../lib/store.js';
 
 export default function Reminders() {
   const list = useStore((s) => s.reminders.list);
   const [now, setNow] = useState(Date.now);
+  const me = useStore((s) => s.me?.id);
+
+  useEffect(() => {
+    if (me) loadReminders(me);
+  }, [me]);
 
   useEffect(() => {
     const due = nextDue(list, Date.now());

@@ -25,6 +25,17 @@ export async function run(t) {
     const value = await alice.page.getByLabel('Message', { exact: true }).inputValue();
     if (value !== phrase) throw new Error(`the box holds "${value}"`);
   });
+  await t.step('a phrase saved by someone else on this browser is not shown', async () => {
+    await alice.page.evaluate(() => {
+      localStorage.setItem('enoclave.phrases.another-user', '["not yours"]');
+      localStorage.setItem('enoclave.phrases', '["old shared list"]');
+      window.location.hash = '#/settings';
+    });
+    await alice.page.getByRole('heading', { name: 'Saved phrases' }).waitFor();
+    await alice.page.locator('.phrase-list', { hasText: phrase }).waitFor();
+    const shown = await alice.page.locator('.phrase-list').innerText();
+    if (/not yours|old shared list/.test(shown)) throw new Error(`shown: ${shown}`);
+  });
 }
 
 // File: client/e2e/scenarios/37-phrases.mjs

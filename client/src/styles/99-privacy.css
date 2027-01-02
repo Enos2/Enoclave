@@ -6,5 +6,8 @@
 ============================================================================ */
 :root:is(.away, .idle) :is(.pins-bar, .search-hits, .shared-items, .private-note textarea, .reply-bar, .composer textarea, .starred-item .text) { filter: blur(8px); }
 
+/* a burning message offers no way to copy it, code blocks included */
+.msg.burns .code-wrap > button { display: none; }
+
 /* File: client/src/styles/99-privacy.css
    End of file */

@@ -2,18 +2,25 @@
 // Project : Enoclave - private, end-to-end encrypted web chat
 // File    : client/src/plugins/composerTools/15-paste.jsx
 // Purpose : Paste or drag files into an open chat. Nothing is ever sent by itself: each file
-//           is listed with its size and needs a press of Send. Pasting plain text is untouched. While files wait,
-//           reloading or closing the tab asks for confirmation.
+//           is listed with its size and needs a press of Send. Pasting plain text is untouched. Waiting files stay with
+//           their chat while you look elsewhere (lib/pasted.js), and closing the tab then
+//           asks for confirmation (lib/unsaved.js).
 // =============================================================================
 import { useEffect, useState } from 'react';
 import { sendAttachment } from '../../actions/attachments.js';
 import FilePreview from '../../components/FilePreview.jsx';
+import { editPasted } from '../../lib/pasted.js';
+import { useStore } from '../../lib/store.js';
 import { MAX_FILE_BYTES, safeMime } from '../../lib/payload.js';
 
 const size = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
+const NONE = [];
+
 export default function PasteAndDrop({ ctx, disabled, onError, opts }) {
-  const [files, setFiles] = useState([]);
+  const chatKey = `${ctx?.kind}:${ctx?.id}`;
+  const files = useStore((s) => s.pasted.byChat[chatKey]) ?? NONE;
+  const setFiles = (next) => editPasted(chatKey, typeof next === 'function' ? next : () => next);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -39,18 +46,7 @@ export default function PasteAndDrop({ ctx, disabled, onError, opts }) {
       window.removeEventListener('drop', onDrop);
       window.removeEventListener('dragover', onOver);
     };
-  }, [disabled, onError]);
-
-  useEffect(() => {
-    if (!files.length) return undefined;
-    // a file waiting to be sent would be lost on reload: ask first
-    const ask = (e) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', ask);
-    return () => window.removeEventListener('beforeunload', ask);
-  }, [files.length]);
+  }, [disabled, onError, chatKey]);
 
   async function send() {
     setBusy(true);

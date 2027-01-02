@@ -115,7 +115,7 @@ export default function Message({ m, status, ctx }) {
   const canAct = status !== 'sending' && status !== 'failed' && !m.id.startsWith('local:');
 
   return (
-    <div className={`msg ${m.mine ? 'mine' : 'theirs'}`} id={`m-${m.id}`}>
+    <div className={`msg ${m.mine ? 'mine' : 'theirs'}${m.burn ? ' burns' : ''}`} id={`m-${m.id}`}>
       <div className={`bubble${status === 'failed' ? ' failed' : ''}`}>
         {editing ? <EditBox m={m} ctx={ctx} done={() => setEditing(false)} /> : <Body m={m} ctx={ctx} />}
         <span className="meta">

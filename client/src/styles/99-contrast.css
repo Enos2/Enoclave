@@ -1,0 +1,10 @@
+/* ============================================================================
+   Project : Enoclave - private, end-to-end encrypted web chat
+   File    : client/src/styles/99-contrast.css
+   Purpose : The time under your own messages stays readable in the dark theme.
+============================================================================ */
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .mine .meta { color: #a9b4c2; } }
+:root[data-theme='dark'] .mine .meta { color: #a9b4c2; }
+
+/* File: client/src/styles/99-contrast.css
+   End of file */

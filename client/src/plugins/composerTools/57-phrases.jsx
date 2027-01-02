@@ -6,10 +6,12 @@
 // =============================================================================
 import { useState } from 'react';
 import { loadPhrases } from '../../lib/phrases.js';
+import { useStore } from '../../lib/store.js';
 
 export default function PhraseTool({ disabled, insert }) {
   const [open, setOpen] = useState(false);
-  const list = loadPhrases();
+  const me = useStore((s) => s.me?.id);
+  const list = loadPhrases(me);
   if (!list.length) return null;
 
   return (

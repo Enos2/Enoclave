@@ -13,6 +13,11 @@ const state = (drafts = {}, direct = {}, groups = {}) => ({
   groups: { messages: groups },
 });
 
+test('a pasted file that is waiting counts', () => {
+  assert.equal(hasUnsaved({ ...state(), pasted: { byChat: { 'direct:a': [{}] } } }), true);
+  assert.equal(hasUnsaved({ ...state(), pasted: { byChat: { 'direct:a': [] } } }), false);
+});
+
 test('nothing to lose', () => {
   assert.equal(hasUnsaved(state({ 'direct:a': '  ' }, { a: [{ id: '1', status: 'sent' }] })), false);
   assert.equal(hasUnsaved(state({}, { a: [{ id: 'local:1', status: 'sent' }] })), false);

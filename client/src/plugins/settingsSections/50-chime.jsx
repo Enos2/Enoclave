@@ -21,7 +21,7 @@ export default function ChimeSection() {
       <label className="check-row">
         <input type="checkbox" checked={on} onChange={change} /> Play a sound for new messages
       </label>
-      <p className="muted small">For the chat you have open, while you are in another window. Muted chats stay silent.</p>
+      <p className="muted small">For messages in other chats, or in the open chat while you are in another window. Muted chats stay silent.</p>
     </Section>
   );
 }

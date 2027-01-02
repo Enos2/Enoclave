@@ -37,6 +37,14 @@ Purpose : What changed after commit 261bf08, what to watch when deploying it,
 - Select several messages and copy them; coin, dice and date-and-time buttons
 
 ## Fixed
+- Code blocks in burn messages still had a Copy button
+- Saved phrases were shared by every account in a browser (the old shared list
+  is removed); notes, reminders and phrases outlived a deleted account
+- Reminders were lost on reload; Ctrl+F was missing from the shortcuts list
+- Pasted files were thrown away when switching chats; the message sound only
+  worked for the open chat
+- Text that was hard to read: accent-coloured links and the time under your own
+  messages in the dark theme
 - The privacy blur missed the Starred page; pasted files that were not sent
   were lost on reload without a warning
 - Spoilers showed in chat search and on the Starred page; burn messages could
@@ -61,7 +69,7 @@ Deploy the server before the web app: a retry now sends a `retry` flag that the
 old server refuses.
 
 ## How it was checked (one local machine, not CI)
-131 unit tests and all 48 browser scenarios passed on the development server.
+135 unit tests and all 49 browser scenarios passed on the development server.
 The browser was a substitute Chromium build with a fake microphone. Server code
 is unchanged since the server suites last passed. Not checked: a real phone, a
 real microphone or real sound output.

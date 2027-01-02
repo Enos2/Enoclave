@@ -23,7 +23,7 @@ export default function LocalDataSection() {
 
   return (
     <Section title="On this device">
-      <p className="muted small">Private notes, saved phrases and reading choices are kept unencrypted in this browser.</p>
+      <p className="muted small">Private notes, saved phrases, reminders and reading choices are kept unencrypted in this browser.</p>
       <button type="button" onClick={armed ? clear : () => setArmed(true)}>
         {armed ? 'Yes, delete them' : 'Delete notes and preferences'}
       </button>
